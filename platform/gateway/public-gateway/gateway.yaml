@@ -28,19 +28,3 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
-    - name: siegfrid-com
-      protocol: HTTPS
-      port: 443
-      hostname: "*.siegfrid.com"
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - name: siegfrid-com-tls
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [tenant-01]
