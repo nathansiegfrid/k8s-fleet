@@ -35,6 +35,8 @@ spec:
       - gateway-httproute
       # The records written out in DNSEndpoints. Tenants can't create these.
       - crd
+    # Also follow routes attached to ListenerSets, which tenants' domains use.
+    enableGatewayListenerSets: true
     domainFilters:
       - siegfrid.com
       - siegfrid.org
