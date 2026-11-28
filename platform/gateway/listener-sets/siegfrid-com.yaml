@@ -19,11 +19,40 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: ListenerSet
 metadata:
-  name: siegfrid-com
+  name: siegfrid-com-public
   namespace: gateway
 spec:
   parentRef:
     name: public-gateway
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.siegfrid.com"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: siegfrid-com-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [tenant-01]
+
+---
+# The same domain on the private Gateway, for routes only VPN clients reach.
+# Each hostname attaches to one of the two, never both.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: siegfrid-com-private
+  namespace: gateway
+spec:
+  parentRef:
+    name: private-gateway
   listeners:
     - name: https
       protocol: HTTPS
