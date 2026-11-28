@@ -1,0 +1,43 @@
+# A CNAME from `_acme-challenge.siegfrid.com` to `siegfrid.com.acme.siegfrid.org`
+# lets the issuer validate without access to siegfrid.com. Only DNS-01 can
+# issue wildcards.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: siegfrid-com-tls
+  namespace: gateway
+spec:
+  secretName: siegfrid-com-tls
+  dnsNames:
+    - "*.siegfrid.com"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+
+---
+# siegfrid.com joins the public Gateway like any tenant's domain.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: siegfrid-com
+  namespace: gateway
+spec:
+  parentRef:
+    name: public-gateway
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.siegfrid.com"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: siegfrid-com-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [tenant-01]
