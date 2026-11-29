@@ -43,7 +43,7 @@ while IFS= read -r file; do
   args=(-f "$file")
   [[ $file == tenants/tenants.yaml ]] && args+=(--inputs-from-provider tenants/sample-provider.yaml)
   flux-operator build resourceset "${args[@]}" | kubeconform -strict -summary "${schemas[@]}" || status=1
-done < <(grep -rl --include='*.yaml' '^kind: ResourceSet' clusters platform policies tenants | sort)
+done < <(grep -rl --include='*.yaml' '^kind: ResourceSet$' clusters platform policies tenants | sort)
 
 echo "==> Prometheus rules"
 while IFS= read -r file; do
