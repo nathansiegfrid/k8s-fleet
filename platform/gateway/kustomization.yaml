@@ -6,6 +6,5 @@ resources:
   - certificates
   - public-gateway
   - private-gateway
-  - listener-sets
   - https-redirect.yaml
   - kiali-port-forward.yaml

@@ -36,9 +36,13 @@ while IFS= read -r file; do
 done < <(find . -name kustomization.yaml -not -path './.git/*' | sort)
 
 # kubeconform only sees the ResourceSet itself, not what it generates.
+# The tenants ResourceSet reads providers from a separate k8s-tenants repo,
+# so we render it with a sample input here.
 while IFS= read -r file; do
   echo "==> $file (rendered)"
-  flux-operator build resourceset -f "$file" | kubeconform -strict -summary "${schemas[@]}" || status=1
+  args=(-f "$file")
+  [[ $file == tenants/tenants.yaml ]] && args+=(--inputs-from-provider tenants/sample-provider.yaml)
+  flux-operator build resourceset "${args[@]}" | kubeconform -strict -summary "${schemas[@]}" || status=1
 done < <(grep -rl --include='*.yaml' '^kind: ResourceSet' clusters platform policies tenants | sort)
 
 echo "==> Prometheus rules"

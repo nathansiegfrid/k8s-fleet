@@ -35,5 +35,3 @@ spec:
             hosts:
               - "*.siegfrid.org"
               - "*.siegfrid.org:443"
-              - "*.siegfrid.com"
-              - "*.siegfrid.com:443"

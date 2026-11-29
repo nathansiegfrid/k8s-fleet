@@ -23,7 +23,7 @@ spec:
   prune: true
   wait: true
 
-  # Each tenant's deploy key and age key are SOPS-encrypted in git.
+  # The deploy key for k8s-tenants is SOPS-encrypted in git.
   decryption:
     provider: sops
     secretRef:

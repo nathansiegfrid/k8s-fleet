@@ -1,28 +1,20 @@
-# One entry in `inputs` per tenant. Flux Operator generates each tenant's
-# namespace, Flux identity and sync from the template below.
+# One input provider per tenant, from the private k8s-tenants repository.
+# Flux Operator generates each tenant's namespace, Flux identity, sync and
+# listeners from the template below. `sample-provider.yaml` lists every input.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
   name: tenants
   namespace: flux-system
 spec:
-  # Optional per tenant: `path` in the repository, `./` by default;
-  # `private: true` to clone with the deploy key in `<tenant>-git`; and
-  # `sops: true` to decrypt with the age key in `<tenant>-sops-age`. Both
-  # Secrets are in this namespace, SOPS-encrypted in `secrets/`.
-  inputs:
-    - tenant: tenant-01
-      repository: https://github.com/nathansiegfrid/k8s-apps
-      branch: main
-    - tenant: tenant-01-workbench
-      repository: ssh://git@github.com/nathansiegfrid/workbench
-      branch: main
-      path: ./deployments
-      private: true
-      sops: true
+  inputsFrom:
+    - kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          siegfrid.org/tenant: "true"
 
   resources:
-    # Removing a tenant from `inputs` keeps its namespace and everything in
+    # Removing a tenant's provider keeps its namespace and everything in
     # it, including the policy, quota and limits below that fence its pods in.
     # Deleting the namespace is a separate, deliberate step.
     - apiVersion: v1
@@ -107,7 +99,7 @@ spec:
                 protocol: TCP
 
     # The tenant's share of the workers, which it can read but not change.
-    # Set `cpu`, `memory` or `storage` on a tenant in `inputs` to change it.
+    # Set `quota` in the tenant's provider to change it.
     - apiVersion: v1
       kind: ResourceQuota
       metadata:
@@ -117,10 +109,10 @@ spec:
           fluxcd.controlplane.io/prune: disabled
       spec:
         hard:
-          requests.cpu: << get inputs "cpu" | default "1" >>
+          requests.cpu: << get (get inputs "quota" | default dict) "cpu" | default "1" >>
           # Also caps memory requests, which can't exceed limits.
-          limits.memory: << get inputs "memory" | default "4Gi" >>
-          requests.storage: << get inputs "storage" | default "20Gi" >>
+          limits.memory: << get (get inputs "quota" | default dict) "memory" | default "4Gi" >>
+          requests.storage: << get (get inputs "quota" | default dict) "storage" | default "20Gi" >>
           pods: "20"
           persistentvolumeclaims: "5"
 
@@ -145,6 +137,7 @@ spec:
   # The sync, in a template so each tenant's optional parts are left out
   # when unset.
   resourcesTemplate: |
+    <<- $repository := inputs.repository >>
     ---
     apiVersion: source.toolkit.fluxcd.io/v1
     kind: GitRepository
@@ -153,13 +146,14 @@ spec:
       namespace: << inputs.tenant >>
     spec:
       interval: 5m
-      url: << inputs.repository >>
+      url: << $repository.url >>
       ref:
-        branch: << inputs.branch >>
-      <<- if get inputs "private" >>
+        branch: << $repository.branch >>
+      <<- if get $repository "private" >>
       secretRef:
         name: tenant-git
       <<- end >>
+
     ---
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
@@ -173,29 +167,31 @@ spec:
       sourceRef:
         kind: GitRepository
         name: tenant
-      path: << get inputs "path" | default "./" >>
+      path: << get $repository "path" | default "./" >>
       prune: true
       # Leave the tenant's workloads running if this Kustomization is
-      # deleted, e.g. when the tenant is removed from `inputs`.
+      # deleted, e.g. when the tenant's provider is removed.
       deletionPolicy: Orphan
-      <<- if get inputs "sops" >>
+      <<- if get $repository "sops" >>
       decryption:
         provider: sops
         secretRef:
           name: sops-age
       <<- end >>
-    <<- if get inputs "private" >>
+
+    <<- if get $repository "private" >>
     ---
-    # Copied from flux-system, which exists before the tenant's namespace.
+    # Copied from tenant-secrets, which k8s-tenants writes.
     apiVersion: v1
     kind: Secret
     metadata:
       name: tenant-git
       namespace: << inputs.tenant >>
       annotations:
-        fluxcd.controlplane.io/copyFrom: flux-system/<< inputs.tenant >>-git
+        fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.tenant >>-git
     <<- end >>
-    <<- if get inputs "sops" >>
+
+    <<- if get $repository "sops" >>
     ---
     apiVersion: v1
     kind: Secret
@@ -203,5 +199,90 @@ spec:
       name: sops-age
       namespace: << inputs.tenant >>
       annotations:
-        fluxcd.controlplane.io/copyFrom: flux-system/<< inputs.tenant >>-sops-age
+        fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.tenant >>-sops-age
+    <<- end >>
+
+    <<- range $domain := get inputs "domains" | default list >>
+    <<- $name := $domain.name | replace "." "-" >>
+    ---
+    # The certificate and listeners stay if the tenant's provider goes, so its
+    # sites keep serving until someone removes them on purpose.
+    apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: << $name >>-tls
+      namespace: gateway
+      annotations:
+        fluxcd.controlplane.io/prune: disabled
+    spec:
+      secretName: << $name >>-tls
+      dnsNames:
+        - << printf "*.%s" $domain.name | quote >>
+      issuerRef:
+        kind: ClusterIssuer
+        name: letsencrypt
+
+    <<- range $gateway := list "public" "private" >>
+    <<- if get $domain $gateway >>
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: ListenerSet
+    metadata:
+      name: << $name >>-<< $gateway >>
+      namespace: gateway
+      annotations:
+        fluxcd.controlplane.io/prune: disabled
+    spec:
+      parentRef:
+        name: << $gateway >>-gateway
+      listeners:
+        - name: https
+          protocol: HTTPS
+          port: 443
+          hostname: << printf "*.%s" $domain.name | quote >>
+          tls:
+            mode: Terminate
+            certificateRefs:
+              - name: << $name >>-tls
+          allowedRoutes:
+            namespaces:
+              from: Selector
+              selector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values: [<< inputs.tenant >>]
+    <<- end >>
+    <<- end >>
+    <<- end >>
+
+    <<- $hosts := list >>
+    <<- range $domain := get inputs "domains" | default list >>
+    <<- if get $domain "private" >>
+    <<- $hosts = append $hosts (printf "*.%s" $domain.name) >>
+    <<- $hosts = append $hosts (printf "*.%s:443" $domain.name) >>
+    <<- end >>
+    <<- end >>
+    <<- if and $hosts (get inputs "vpnClients") >>
+    ---
+    # The tenant's VPN devices may open its private domains. Only emitted with
+    # hosts: a rule without them would allow every name.
+    apiVersion: security.istio.io/v1
+    kind: AuthorizationPolicy
+    metadata:
+      name: << inputs.tenant >>
+      namespace: gateway
+    spec:
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: private-gateway
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                ipBlocks: << get inputs "vpnClients" | toJson >>
+          to:
+            - operation:
+                hosts: << $hosts | toJson >>
     <<- end >>

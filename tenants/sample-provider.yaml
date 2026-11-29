@@ -1,0 +1,39 @@
+# Every input the `tenants` ResourceSet reads, so validate.sh can render it.
+# NOT RECONCILED: real tenant providers live in k8s-tenants and follow this shape.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: tenant-00
+  namespace: flux-system
+  labels:
+    siegfrid.org/tenant: "true"
+spec:
+  type: Static
+  defaultValues:
+    # The tenant's namespace, and the prefix of its Secrets in tenant-secrets.
+    tenant: tenant-00
+    repository:
+      url: ssh://git@github.com/example/apps
+      branch: main
+      # Optional. Defaults to `./`.
+      path: ./deploy
+      # Clone using the deploy key in `tenant-secrets/<tenant>-git`.
+      private: true
+      # Decrypt using the age key in `tenant-secrets/<tenant>-sops-age`.
+      sops: true
+    # Optional. Defaults to 1 CPU of requests, 4Gi of memory limits, and 20Gi
+    # of volume claims.
+    quota:
+      cpu: "2"
+      memory: 8Gi
+      storage: 40Gi
+    # Each domain gets a wildcard certificate and a listener on each Gateway
+    # it enables below. The tenant must CNAME `_acme-challenge.<domain>` to
+    # `<domain>.acme.siegfrid.org`.
+    domains:
+      - name: example.com
+        public: true
+        private: true
+    # The tenant's VPN devices, which is allowed to open its private domains.
+    vpnClients:
+      - 10.0.3.100/32
