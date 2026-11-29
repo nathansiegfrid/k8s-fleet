@@ -1,0 +1,60 @@
+# tenant-inputs SA has access only to:
+# - ResourceSetInputProviders in flux-system namespace
+# - Secrets in tenant-secrets namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-inputs
+  namespace: flux-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tenant-inputs
+  namespace: flux-system
+rules:
+  - apiGroups: [fluxcd.controlplane.io]
+    resources: [resourcesetinputproviders]
+    verbs: [get, list, watch, create, update, patch, delete]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-inputs
+  namespace: flux-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tenant-inputs
+subjects:
+  - kind: ServiceAccount
+    name: tenant-inputs
+    namespace: flux-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tenant-inputs
+  namespace: tenant-secrets
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-inputs
+  namespace: tenant-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tenant-inputs
+subjects:
+  - kind: ServiceAccount
+    name: tenant-inputs
+    namespace: flux-system

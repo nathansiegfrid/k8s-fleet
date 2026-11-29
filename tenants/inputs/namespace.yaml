@@ -1,0 +1,10 @@
+# The tenants' deploy keys and age keys, in a namespace of their own so they
+# don't clutter flux-system. The ResourceSet copies them into each tenant's.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tenant-secrets
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

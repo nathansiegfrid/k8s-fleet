@@ -1,0 +1,37 @@
+# Each tenant's input provider and Secrets are key in the private k8s-tenants
+# repository, so the tenants' details stay out of public.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: tenant-inputs
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: ssh://git@github.com/nathansiegfrid/k8s-tenants
+  ref:
+    branch: main
+  secretRef:
+    name: tenant-inputs-git
+
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-inputs
+  namespace: flux-system
+spec:
+  serviceAccountName: tenant-inputs
+  interval: 10m
+  timeout: 5m
+
+  sourceRef:
+    kind: GitRepository
+    name: tenant-inputs
+  path: ./
+  prune: true
+
+  # Encrypted for the same keys as this repository.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
