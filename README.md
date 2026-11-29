@@ -8,7 +8,7 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
 policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission
-tenants/               the tenants ResourceSet, one input per tenant
+tenants/               the tenants ResourceSet, and the sync of its inputs from k8s-tenants
 ```
 
 Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`.
@@ -19,7 +19,13 @@ A tenant needs only a git repository to run on the cluster. The platform handles
 
 ### Joining
 
-Each tenant is an entry in `tenants/tenants.yaml`. Flux Operator reads it and creates the tenant's namespace, a `flux` ServiceAccount with `admin` (not `cluster-admin`) rights in that namespace, and a Flux sync that pulls the tenant's repository as that ServiceAccount. Private repositories and SOPS encryption are supported: the tenant's deploy key or age key is stored encrypted in `tenants/secrets/` and copied into its namespace. After that, the tenant deploys by pushing to its own repository.
+Each tenant is defined as an input provider in k8s-tenants, a private repository, so tenant details stay out of this one. See [`tenants/sample-provider.yaml`](tenants/sample-provider.yaml) for every available input. The tenants ResourceSet reads these providers and creates the following for each tenant:
+
+- a namespace
+- a flux ServiceAccount with `admin` rights in that namespace (not `cluster-admin`)
+- a Flux sync that pulls the tenant's repository as that ServiceAccount
+
+Private repositories and SOPS encryption are both supported. The tenant's deploy key or age key is stored encrypted in k8s-tenants and copied into its namespace. From then on, the tenant deploys by pushing to its own repository.
 
 ### Serving a site
 
@@ -35,7 +41,7 @@ A tenant serves its sites on its own domain, on any DNS provider, without sharin
 
 `public-gateway.siegfrid.org` is the Gateway's own DNS name. Its A records hold the workers' public IPs and are defined in [`dns-endpoint.yaml`](platform/gateway/public-gateway/dns-endpoint.yaml), so when a worker changes, every tenant's domain follows without needing a DNS change on the tenant's side.
 
-cert-manager follows the `_acme-challenge` CNAME into siegfrid.org, and writes the DNS-01 challenge there. The platform then adds a listener and a Let's Encrypt certificate for the domain.
+cert-manager follows the `_acme-challenge` CNAME to siegfrid.org and writes the DNS-01 challenge record there. For each domain listed in the tenant's provider, it then issues a Let's Encrypt certificate and adds a listener to the Gateways.
 
 To publish a site, a tenant only needs an HTTPRoute. The certificate renews on its own, and plain HTTP redirects to HTTPS.
 
@@ -45,11 +51,11 @@ By default, a tenant's pods can reach only their own namespace and `kube-dns`. T
 
 ### Sharing the workers
 
-Each tenant gets a fixed share of the workers: by default, 1 CPU of requests, 4Gi of memory limits, 20Gi of volume claims, 20 pods and 5 volumes. A ResourceQuota enforces it, which the tenant can read but not change, and a larger share is one field on its entry in `tenants.yaml`. A container that doesn't declare its resources gets a request of 10m CPU and 64Mi memory and a memory limit of 256Mi. CPU has no default limit, so an app can use spare CPU when the node has it.
+Each tenant gets a fixed share of the worker nodes. By default, that's 1 CPU of requests, 4Gi of memory limits, 20Gi of volume claims, 20 pods, and 5 volumes. A ResourceQuota enforces this share. The tenant can read it but not change it. To give a tenant more, set the quota field in its provider. Any container that doesn't declare its resources gets a default request of 10m CPU and 64Mi of memory, plus a memory limit of 256Mi. CPU has no default limit, so an app can use spare CPU whenever the node has some.
 
 ### Leaving
 
-To remove a tenant, delete its entry from `inputs`. That stops its sync, but the namespace and everything running in it stay, along with the network policy and quota. Deleting the namespace is a separate step that someone has to take on purpose, so a typo in `tenants.yaml` can't destroy a tenant's data.
+To remove a tenant, delete its provider from k8s-tenants. That stops its sync and its VPN access, but the namespace and everything running in it stay, along with the network policy, quota, certificates and listeners. Deleting them is a separate step that someone has to take on purpose, so a mistake in k8s-tenants can't destroy a tenant's data or take its sites down.
 
 ## Security choices
 
@@ -123,4 +129,4 @@ Moving or renaming these files breaks the next bootstrap. Once the cluster is up
 ./scripts/validate.sh
 ```
 
-The script builds every kustomization and the tenants ResourceSet, validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases) and promtool.
+The script builds every kustomization and the tenants ResourceSet (with a sample provider), validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases) and promtool.
