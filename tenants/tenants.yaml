@@ -218,6 +218,9 @@ spec:
       secretName: << $name >>-tls
       dnsNames:
         - << printf "*.%s" $domain.name | quote >>
+        <<- if get $domain "apex" >>
+        - << $domain.name >>
+        <<- end >>
       issuerRef:
         kind: ClusterIssuer
         name: letsencrypt
@@ -235,11 +238,17 @@ spec:
     spec:
       parentRef:
         name: << $gateway >>-gateway
+      # Routes match a listener by hostname, so they needn't name one.
       listeners:
-        - name: https
+        <<- $listeners := list (dict "name" "https" "hostname" (printf "*.%s" $domain.name)) >>
+        <<- if get $domain "apex" >>
+        <<- $listeners = append $listeners (dict "name" "https-apex" "hostname" $domain.name) >>
+        <<- end >>
+        <<- range $listener := $listeners >>
+        - name: << $listener.name >>
           protocol: HTTPS
           port: 443
-          hostname: << printf "*.%s" $domain.name | quote >>
+          hostname: << $listener.hostname | quote >>
           tls:
             mode: Terminate
             certificateRefs:
@@ -252,6 +261,7 @@ spec:
                   - key: kubernetes.io/metadata.name
                     operator: In
                     values: [<< inputs.tenant >>]
+        <<- end >>
     <<- end >>
     <<- end >>
     <<- end >>
@@ -261,6 +271,10 @@ spec:
     <<- if get $domain "private" >>
     <<- $hosts = append $hosts (printf "*.%s" $domain.name) >>
     <<- $hosts = append $hosts (printf "*.%s:443" $domain.name) >>
+    <<- if get $domain "apex" >>
+    <<- $hosts = append $hosts $domain.name >>
+    <<- $hosts = append $hosts (printf "%s:443" $domain.name) >>
+    <<- end >>
     <<- end >>
     <<- end >>
     <<- if and $hosts (get inputs "vpnClients") >>
