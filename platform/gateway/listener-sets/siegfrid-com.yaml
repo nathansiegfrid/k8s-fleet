@@ -1,3 +1,5 @@
+# The tenants ResourceSet takes these over. Until then, keep them if they
+# leave this folder first.
 # A CNAME from `_acme-challenge.siegfrid.com` to `siegfrid.com.acme.siegfrid.org`
 # lets the issuer validate without access to siegfrid.com. Only DNS-01 can
 # issue wildcards.
@@ -6,6 +8,8 @@ kind: Certificate
 metadata:
   name: siegfrid-com-tls
   namespace: gateway
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   secretName: siegfrid-com-tls
   dnsNames:
@@ -21,6 +25,8 @@ kind: ListenerSet
 metadata:
   name: siegfrid-com-public
   namespace: gateway
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   parentRef:
     name: public-gateway
@@ -50,6 +56,8 @@ kind: ListenerSet
 metadata:
   name: siegfrid-com-private
   namespace: gateway
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   parentRef:
     name: private-gateway
