@@ -25,7 +25,6 @@ spec:
           fluxcd.controlplane.io/prune: disabled
         labels:
           # The tenant admission policies apply where this label is set.
-          tenant: << inputs.tenant >>
           siegfrid.org/tenant: "true"
           istio.io/dataplane-mode: ambient
           pod-security.kubernetes.io/enforce: restricted

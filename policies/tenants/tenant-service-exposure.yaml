@@ -32,6 +32,5 @@ spec:
   validationActions: [Deny]
   matchResources:
     namespaceSelector:
-      matchExpressions:
-        - key: tenant
-          operator: Exists
+      matchLabels:
+        siegfrid.org/tenant: "true"
