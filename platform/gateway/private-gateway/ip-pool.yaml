@@ -7,6 +7,8 @@ spec:
   blocks:
     - cidr: 10.0.0.11/32 # worker-sg11-hstgr
     - cidr: 10.0.0.12/32 # worker-sg12-tc
+    - cidr: 10.0.0.13/32 # worker-sg13-oci
+    - cidr: 10.0.0.14/32 # worker-sg14-oci
   serviceSelector:
     matchLabels:
       io.kubernetes.service.namespace: gateway

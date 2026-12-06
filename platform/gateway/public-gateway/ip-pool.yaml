@@ -1,5 +1,10 @@
-# The workers' own addresses, so nothing needs to announce them. The second
-# is a VPC address: Tencent translates the public IP to it.
+# The workers' own addresses, so nothing needs to announce them.
+# - Hostinger: public IP is on the interface directly.
+# - Tencent: VPC address; Tencent 1:1-NATs the public IP to it.
+# - OCI: VCN private IPs; the public NLB (nlb-public-gateway) forwards to
+#   these with source IP preservation off, so the destination is the node
+#   IP itself. /32s, not the VCN CIDR, so the pool holds only addresses a
+#   node owns.
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
@@ -8,6 +13,8 @@ spec:
   blocks:
     - cidr: 156.67.221.137/32 # worker-sg11-hstgr
     - cidr: 10.3.0.16/32 # worker-sg12-tc
+    - cidr: 10.1.0.149/32 # worker-sg13-oci
+    - cidr: 10.1.0.146/32 # worker-sg14-oci
   serviceSelector:
     matchLabels:
       io.kubernetes.service.namespace: gateway

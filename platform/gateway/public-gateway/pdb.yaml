@@ -1,4 +1,4 @@
-# A drain can't take both pods at once.
+# A drain can't take every pod at once.
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

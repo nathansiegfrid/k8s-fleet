@@ -51,7 +51,7 @@ spec:
       allocateLoadBalancerNodePorts: false
       externalTrafficPolicy: Local
       annotations:
-        lbipam.cilium.io/ips: "156.67.221.137,10.3.0.16"
+        lbipam.cilium.io/ips: "156.67.221.137,10.3.0.16,10.1.0.149,10.1.0.146"
       # Only 80 and 443: the chart's default adds Envoy's status port.
       ports:
         - name: http
