@@ -1,5 +1,4 @@
-# This Gateway's own name. Routes' records CNAME to it, and so can a tenant's
-# DNS hosted elsewhere. The workers' WireGuard addresses.
+# DNS name for this Gateway, pointing at the workers' WireGuard addresses.
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
