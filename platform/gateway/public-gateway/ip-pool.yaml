@@ -13,9 +13,6 @@ spec:
   blocks:
     - cidr: 156.67.221.137/32 # worker-sg11-hstgr
     - cidr: 10.3.0.16/32 # worker-sg12-tc
-    - cidr: 10.1.0.149/32 # worker-sg13-oci
-    - cidr: 10.1.0.146/32 # worker-sg14-oci
-    # The OCI workers' addresses once rebuilt. The two above go after both are.
     - cidr: 10.1.0.13/32 # worker-sg13-oci
     - cidr: 10.1.0.14/32 # worker-sg14-oci
   serviceSelector:
