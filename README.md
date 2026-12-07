@@ -25,6 +25,8 @@ Each tenant is defined as an input provider in k8s-tenants, a private repository
 - a flux ServiceAccount with `admin` rights in that namespace (not `cluster-admin`)
 - a Flux sync that pulls the tenant's repository as that ServiceAccount
 
+The platform also adds HTTPRoutes, CiliumNetworkPolicies and ObjectStores to Kubernetes' `admin`, `edit` and `view` roles, so a tenant can give a teammate `edit` or `view` in its namespace.
+
 Private repositories and SOPS encryption are both supported. The tenant's deploy key or age key is stored encrypted in k8s-tenants and copied into its namespace. From then on, the tenant deploys by pushing to its own repository.
 
 ### Serving a site
@@ -52,6 +54,12 @@ By default, a tenant's pods can reach only their own namespace and `kube-dns`. T
 ### Sharing the workers
 
 Each tenant gets a fixed share of the worker nodes. By default, that's 1 CPU of requests, 4Gi of memory limits, 20Gi of volume claims, 20 pods, and 5 volumes. A ResourceQuota enforces this share. The tenant can read it but not change it. To give a tenant more, set the quota field in its provider. Any container that doesn't declare its resources gets a default request of 10m CPU and 64Mi of memory, plus a memory limit of 256Mi. CPU has no default limit, so an app can use spare CPU whenever the node has some.
+
+### Running PostgreSQL
+
+The CloudNativePG operator runs on the masters, so a tenant runs PostgreSQL by adding a `Cluster` to its repository. Volumes are local-path, on one worker's disk, so a database dies with its worker unless it's backed up. Backups go through CloudNativePG's Barman Cloud plugin to an S3-compatible bucket the tenant brings: an `ObjectStore` with the bucket and its SOPS-encrypted credentials, the plugin in the `Cluster`, a `ScheduledBackup`, and egress to the bucket on 443. k8s-apps' [`postgres/`](https://github.com/nathansiegfrid/k8s-apps/tree/main/postgres) is a working example, with a restore test.
+
+Turning backups on for a running `Cluster` restarts its pod, and a backup that starts in that moment fails; the next one succeeds. Alertmanager emails the admin when a `Cluster`'s backup or WAL archiving fails.
 
 ### Leaving
 
@@ -83,7 +91,7 @@ Pod Security's `restricted` level blocks root and privileged pods, but it doesn'
 
 ## Monitoring
 
-Prometheus scrapes the nodes, Kubernetes, istiod, every node's ztunnel and both Gateways, whose Envoy proxies report requests by status code. The Grafana dashboards are stored in this repository. Alertmanager sends an email when a node or a scrape target goes down, a disk fills up, memory runs low, a pod is crash-looping, a proxy stops getting istiod's config, or one of Flux's platform objects fails to reconcile.
+Prometheus scrapes the nodes, Kubernetes, istiod, every node's ztunnel and both Gateways, whose Envoy proxies report requests by status code. The Grafana dashboards are stored in this repository. Alertmanager sends an email when a node or a scrape target goes down, a disk fills up, memory runs low, a pod is crash-looping, a tenant's Postgres backup or WAL archiving fails, a proxy stops getting istiod's config, or one of Flux's platform objects fails to reconcile.
 
 ### Logging in to Kiali
 
