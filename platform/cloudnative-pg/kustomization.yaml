@@ -1,8 +1,9 @@
-# CloudNativePG's operator, so tenants can run PostgreSQL in their namespaces.
+# CloudNativePG, so tenants can run PostgreSQL in their namespaces: the
+# operator, and the Barman Cloud plugin it backs up through.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - oci-repository.yaml
-  - helm-release.yaml
   - network-policy.yaml
+  - operator
+  - barman-cloud

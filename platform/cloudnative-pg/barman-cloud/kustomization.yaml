@@ -1,0 +1,8 @@
+# CNPG backs up through this plugin since 1.26. Each tenant brings its own
+# bucket and credentials in an ObjectStore in its namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - oci-repository.yaml
+  - helm-release.yaml
+  - cluster-role.yaml

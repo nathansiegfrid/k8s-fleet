@@ -265,6 +265,10 @@ spec:
   interval: 10m
   timeout: 5m
 
+  # The backup plugin's certificates come from cert-manager.
+  dependsOn:
+    - name: cert-manager
+
   sourceRef:
     kind: GitRepository
     name: flux-system

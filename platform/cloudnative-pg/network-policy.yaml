@@ -1,5 +1,5 @@
-# Pods here accept connections from this namespace only, plus the API server
-# calling the webhook.
+# Pods here accept connections from this namespace only. operator/ lets the
+# API server call the webhook.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,24 +11,3 @@ spec:
   ingress:
     - from:
         - podSelector: {}
----
-# The API server calls the webhook to check CNPG's objects. From the other
-# masters, the call comes from their pod-network address, so allow them by
-# node, as for cert-manager's webhook.
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: cloudnative-pg-webhook
-  namespace: cnpg-system
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: cloudnative-pg
-  ingress:
-    - fromNodes:
-        - matchLabels:
-            node-role.kubernetes.io/control-plane: "true"
-      toPorts:
-        - ports:
-            - port: "9443"
-              protocol: TCP
