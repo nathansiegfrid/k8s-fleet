@@ -1,0 +1,10 @@
+# Pods here accept nothing unless their own folder's policy allows it, so a
+# new pod isn't open to the cluster before it gets one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
