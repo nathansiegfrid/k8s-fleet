@@ -29,5 +29,6 @@ configMapGenerator:
       - rules/kubernetes.yaml
       - rules/monitoring.yaml
       - rules/istio.yaml
+      - rules/postgres.yaml
     options:
       disableNameSuffixHash: true

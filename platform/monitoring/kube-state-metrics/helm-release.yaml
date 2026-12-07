@@ -48,6 +48,37 @@ spec:
       - storageclasses
       - validatingwebhookconfigurations
       - volumeattachments
+
+    # CNPG Clusters' conditions, such as ContinuousArchiving, read from the
+    # API, so alerts need no access to tenants' Postgres pods.
+    customResourceState:
+      enabled: true
+      config:
+        spec:
+          resources:
+            - groupVersionKind:
+                group: postgresql.cnpg.io
+                version: v1
+                kind: Cluster
+              metricNamePrefix: cnpg_cluster
+              labelsFromPath:
+                namespace: [metadata, namespace]
+                cluster: [metadata, name]
+              metrics:
+                - name: condition
+                  help: Each condition of a CNPG Cluster, 1 when True.
+                  each:
+                    type: Gauge
+                    gauge:
+                      path: [status, conditions]
+                      labelsFromPath:
+                        type: [type]
+                      valueFrom: [status]
+    rbac:
+      extraRules:
+        - apiGroups: [postgresql.cnpg.io]
+          resources: [clusters]
+          verbs: [list, watch]
     resources:
       requests:
         cpu: 10m

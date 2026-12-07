@@ -1,0 +1,21 @@
+groups:
+  - name: postgres
+    rules:
+      # Nothing written after the last archived WAL can be restored, and the
+      # unarchived WAL piles up on the Postgres volume until it's full.
+      - alert: PostgresWALArchivingFailing
+        expr: cnpg_cluster_condition{type="ContinuousArchiving"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.cluster }} can't archive its WAL"
+
+      # Stays until the next backup succeeds, a day later for a daily schedule.
+      - alert: PostgresBackupFailed
+        expr: cnpg_cluster_condition{type="LastBackupSucceeded"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.cluster }}'s last backup failed"
