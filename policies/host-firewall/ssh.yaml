@@ -7,11 +7,12 @@ spec:
   nodeSelector:
     matchLabels: {}
   ingress:
-    # SSH only from the admin's primary machine.
-    # If the primary machine is lost, we can access the nodes through
-    # the cloud's web console (tested for current cloud provider).
+    # SSH only from the admin's machines: the primary at 10.0.3.3, and the
+    # one it replaces until the move is done. If both are lost, the nodes are
+    # still reachable through the cloud's web console.
     - fromCIDR:
         - 10.0.3.1/32
+        - 10.0.3.3/32
       toPorts:
         - ports:
             - port: "22"
