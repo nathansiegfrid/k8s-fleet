@@ -91,7 +91,7 @@ Pod Security's `restricted` level blocks root and privileged pods, but it doesn'
 
 ## Monitoring
 
-Prometheus scrapes the nodes, Kubernetes, istiod, every node's ztunnel and both Gateways, whose Envoy proxies report requests by status code. The Grafana dashboards are stored in this repository. Alertmanager sends an email when a node or a scrape target goes down, a disk fills up, memory runs low, a pod is crash-looping, a tenant's Postgres backup or WAL archiving fails, a proxy stops getting istiod's config, or one of Flux's platform objects fails to reconcile.
+Prometheus scrapes the nodes, Kubernetes, istiod, every node's ztunnel, both Gateways, and every CloudNativePG Cluster. The Grafana dashboards are stored in this repository. Alertmanager sends an email when a node or a platform scrape target goes down, a disk fills up, memory runs low, a pod is crash-looping, a tenant's Postgres backup or WAL archiving fails, a proxy stops getting istiod's config, or one of Flux's platform objects fails to reconcile.
 
 ### Logging in to Kiali
 

@@ -18,3 +18,29 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+
+# ---
+# Prometheus scrapes the operator's controller-runtime metrics when the
+# cnpg-operator job in prometheus/values.yaml is enabled.
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: cloudnative-pg-prometheus
+#   namespace: cnpg-system
+# spec:
+#   podSelector:
+#     matchLabels:
+#       app.kubernetes.io/name: cloudnative-pg
+#   policyTypes: [Ingress]
+#   ingress:
+#     - from:
+#         - namespaceSelector:
+#             matchLabels:
+#               kubernetes.io/metadata.name: monitoring
+#           podSelector:
+#             matchLabels:
+#               app.kubernetes.io/name: prometheus
+#               app.kubernetes.io/component: server
+#       ports:
+#         - port: 8080
+#           protocol: TCP

@@ -245,3 +245,51 @@ serverFiles:
             target_label: pod
           - source_labels: [__meta_kubernetes_pod_node_name]
             target_label: node
+
+      # The CloudNativePG operator in cnpg-system: controller-runtime reconcile
+      # counts and errors. Disabled until operator reconcile alerts are needed.
+      # - job_name: cnpg-operator
+      #   kubernetes_sd_configs:
+      #     - role: pod
+      #       namespaces:
+      #         names: [cnpg-system]
+      #   relabel_configs:
+      #     - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+      #       regex: cloudnative-pg
+      #       action: keep
+      #     - source_labels: [__meta_kubernetes_pod_ip]
+      #       replacement: ${1}:8080
+      #       target_label: __address__
+      #     - source_labels: [__meta_kubernetes_namespace]
+      #       target_label: namespace
+      #     - source_labels: [__meta_kubernetes_pod_name]
+      #       target_label: pod
+      #     - source_labels: [__meta_kubernetes_pod_node_name]
+      #       target_label: node
+
+      # The exporter in each CloudNativePG Postgres pod, in any namespace.
+      # Tenants control what these pods return, so scrapes cap samples,
+      # response size, and timeout rather than letting one pod flood Prometheus.
+      - job_name: cnpg
+        scrape_timeout: 10s
+        body_size_limit: 1MB
+        sample_limit: 2000
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_podRole]
+            regex: instance
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_ip]
+            replacement: ${1}:9187
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
+            target_label: cluster
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_instanceRole]
+            target_label: role
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
