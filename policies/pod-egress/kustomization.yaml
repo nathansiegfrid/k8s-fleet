@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - deny-cloud-metadata.yaml
   - deny-vpn-clients.yaml
+  - deny-tenant-world.yaml

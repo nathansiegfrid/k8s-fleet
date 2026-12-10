@@ -81,7 +81,7 @@ In tenant namespaces, `default-network-policy` also denies egress by default, so
 
 The platform opens internet hosts from each tenant's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each tenant, the ResourceSet writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the tenant's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
 
-A tenant can still open more with its own network policies, such as another app's API. For addresses that tenants may not access, `policies/pod-egress` adds Cilium deny rules, which win over any allow, including the tenant's.
+A tenant can still open other in-cluster services with its own network policies, such as another app's API, but not the internet: `policies/pod-egress` denies tenant pods every address outside the cluster, so the waypoint is their only way out. It adds Cilium deny rules for the VPN clients and the cloud metadata service too. A Cilium deny wins over any allow, including the tenant's.
 
 ### A host firewall, since every node faces the internet
 
