@@ -1,0 +1,11 @@
+# A drain can't take every pod at once.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: egress-waypoint
+  namespace: egress
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: egress-waypoint

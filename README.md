@@ -49,7 +49,9 @@ To publish a site, a tenant only needs an HTTPRoute. The certificate renews on i
 
 ### Opening the network
 
-By default, a tenant's pods can reach only their own namespace and `kube-dns`. To reach anything else, such as the internet or another app's API, the tenant adds a NetworkPolicy or a CiliumNetworkPolicy to its own repository. Some addresses, such as the VPN clients and the cloud metadata service, stay blocked and can't be opened, even when the tenant's own policies attempt to allow them.
+By default, a tenant's pods can reach only their own namespace and `kube-dns`. Internet access is granted through the tenant's provider in k8s-tenants, which the platform manages. `egress.hosts` is an allowlist of hosts the tenant may reach on port 443.
+
+Some addresses, including the VPN clients and the cloud metadata service, are always blocked, even if a tenant's own policies try to allow them.
 
 ### Sharing the workers
 
@@ -73,9 +75,13 @@ Tenants have `admin` rights in their namespaces, and their pods share nodes with
 
 We have `default-network-policy`, which allows pods to accept connections only from other pods in their own namespace. Without it, any pod, a tenant's included, could read every flow in the cluster from Hubble Relay, which has no login, list every Service through istiod's plaintext port, and reach other tenants' pods directly instead of going through the Gateways. All of those connections now time out. Traffic that crosses namespaces on purpose, such as webhooks, probes and the Gateways, is allowed by exceptions in each namespace's policy. If a tenant deletes its policy, Flux Operator puts it back.
 
-### Egress closed by default, with denies no allow can override
+### Egress closed by default, and some addresses closed for good
 
-In tenant namespaces, `default-network-policy` also denies egress by default, so tenant pods can connect only to their own namespace and `kube-dns`. A tenant can lift this restriction with a network policy in its own namespace. For addresses that tenants may not access, `policies/pod-egress` adds Cilium deny rules, which win over any allow.
+In tenant namespaces, `default-network-policy` also denies egress by default, so tenant pods can connect only to their own namespace and `kube-dns`.
+
+The platform opens internet hosts from each tenant's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each tenant, the ResourceSet writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the tenant's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
+
+A tenant can still open more with its own network policies, such as another app's API. For addresses that tenants may not access, `policies/pod-egress` adds Cilium deny rules, which win over any allow, including the tenant's.
 
 ### A host firewall, since every node faces the internet
 

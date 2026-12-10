@@ -21,12 +21,14 @@ spec:
       private: true
       # Decrypt using the age key in `tenant-secrets/<tenant>-sops-age`.
       sops: true
+
     # Optional. Defaults to 1 CPU of requests, 4Gi of memory limits, and 20Gi
     # of volume claims.
     quota:
       cpu: "2"
       memory: 8Gi
       storage: 40Gi
+
     # Each domain gets a wildcard certificate and a listener on each Gateway
     # it enables below. The tenant must CNAME `_acme-challenge.<domain>` to
     # `<domain>.acme.siegfrid.org`.
@@ -40,3 +42,11 @@ spec:
     # The tenant's VPN devices, which is allowed to open its private domains.
     vpnClients:
       - 10.0.3.100/32
+
+    # Optional. What the tenant's pods may reach on the internet. Each host is
+    # reachable on 443 through the shared egress waypoint, checked by its TLS
+    # server name.
+    egress:
+      hosts:
+        - registry.npmjs.org
+        - discord.com

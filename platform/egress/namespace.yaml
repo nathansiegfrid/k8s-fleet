@@ -1,0 +1,12 @@
+# The tenants' shared egress waypoint. Tenants can't run pods here, so only
+# the waypoint carries the label that lets it reach istiod.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: egress
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

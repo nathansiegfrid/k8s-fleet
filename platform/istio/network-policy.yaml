@@ -14,7 +14,8 @@ spec:
         - podSelector: {}
 
 ---
-# The Gateways' pods get their config from istiod over mTLS.
+# The Gateways' and the egress waypoint's pods get their config from istiod
+# over mTLS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -28,8 +29,10 @@ spec:
   ingress:
     - from:
         - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: gateway
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [gateway, egress]
           podSelector:
             matchExpressions:
               - key: gateway.networking.k8s.io/gateway-name

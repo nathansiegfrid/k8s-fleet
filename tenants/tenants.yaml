@@ -82,6 +82,19 @@ spec:
                 protocol: UDP
               - port: 53
                 protocol: TCP
+          # Ambient routes traffic for the tenant's allowlisted hosts (its
+          # ServiceEntries) to the shared egress waypoint over HBONE (15008).
+          # The waypoint admits only the tenant's own hosts.
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: egress
+                podSelector:
+                  matchLabels:
+                    gateway.networking.k8s.io/gateway-name: egress-waypoint
+            ports:
+              - port: 15008
+                protocol: TCP
         ingress:
           - from:
               - podSelector: {}
@@ -326,4 +339,55 @@ spec:
           to:
             - operation:
                 hosts: << $hosts | toJson >>
+    <<- end >>
+
+    <<- $egress := get inputs "egress" | default dict >>
+    <<- $hosts := get $egress "hosts" | default list >>
+    <<- if $hosts >>
+    ---
+    # The hosts the tenant may reach on 443, through the shared egress
+    # waypoint. Istio gives each host its own address and lookup.
+    apiVersion: networking.istio.io/v1
+    kind: ServiceEntry
+    metadata:
+      name: << inputs.tenant >>
+      namespace: egress
+      labels:
+        istio.io/use-waypoint: egress-waypoint
+    spec:
+      location: MESH_EXTERNAL
+      resolution: DNS
+      hosts:
+        <<- range $host := $hosts >>
+        - << $host | quote >>
+        <<- end >>
+      ports:
+        - number: 443
+          name: tls
+          protocol: TLS
+    ---
+    # What the waypoint lets through from this tenant: its own hosts, checked
+    # by TLS server name, so a shared CDN address doesn't open every site
+    # behind it.
+    apiVersion: security.istio.io/v1
+    kind: AuthorizationPolicy
+    metadata:
+      name: << inputs.tenant >>
+      namespace: egress
+    spec:
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: egress-waypoint
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                namespaces: [<< inputs.tenant | quote >>]
+          when:
+            - key: connection.sni
+              values:
+                <<- range $host := $hosts >>
+                - << $host | quote >>
+                <<- end >>
     <<- end >>

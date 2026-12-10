@@ -1,0 +1,70 @@
+# Patches Istio's generated waypoint Deployment: Pod Security `restricted`,
+# two replicas on different nodes, and DNS that tries a host as written first.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: egress-waypoint-options
+  namespace: egress
+data:
+  deployment: |
+    spec:
+      replicas: 2
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1337
+            runAsGroup: 1337
+            seccompProfile:
+              type: RuntimeDefault
+          # It only resolves outside hosts. With Kubernetes' ndots:5, Envoy
+          # tries the search domains first and gives up at the OCI workers'
+          # siegfrid.oraclevcn.com, which fails upstream.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  gateway.networking.k8s.io/gateway-name: egress-waypoint
+          containers:
+            - name: istio-proxy
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 256Mi
+
+---
+# Each tenant's ServiceEntries, written here by the tenants ResourceSet,
+# route through it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: egress-waypoint
+  namespace: egress
+  labels:
+    istio.io/waypoint-for: service
+spec:
+  gatewayClassName: istio-waypoint
+  infrastructure:
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: egress-waypoint-options
+  listeners:
+    - name: mesh
+      port: 15008
+      protocol: HBONE
