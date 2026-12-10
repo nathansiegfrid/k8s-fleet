@@ -1,0 +1,51 @@
+# Tenants can't change or delete what the tenants ResourceSet puts in their
+# namespace, or set `siegfrid.org/` labels, which would lock them out of their
+# own objects. Flux and Kubernetes' own controllers still can.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-platform-resources
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: ["*"]
+  matchConditions:
+    - name: not-platform
+      expression: >-
+        !('system:masters' in request.userInfo.groups) &&
+        !request.userInfo.username.startsWith('system:serviceaccount:flux-system:') &&
+        !request.userInfo.username.startsWith('system:serviceaccount:kube-system:') &&
+        request.userInfo.username != 'system:kube-controller-manager'
+  validations:
+    - expression: >-
+        request.operation == 'CREATE' ||
+        !has(oldObject.metadata.labels) ||
+        !('siegfrid.org/managed-by' in oldObject.metadata.labels) ||
+        oldObject.metadata.labels['siegfrid.org/managed-by'] != 'platform'
+      message: Platform-managed resources in tenant namespaces can't be modified or deleted by tenants.
+    # Unchanged labels pass, so a tenant can still edit an object it was given.
+    - expression: >-
+        request.operation == 'DELETE' ||
+        !has(object.metadata.labels) ||
+        object.metadata.labels.all(k, !k.startsWith('siegfrid.org/') ||
+          (request.operation == 'UPDATE' && has(oldObject.metadata.labels) &&
+          k in oldObject.metadata.labels &&
+          oldObject.metadata.labels[k] == object.metadata.labels[k]))
+      message: Tenants can't set siegfrid.org/ labels.
+
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-platform-resources
+spec:
+  policyName: tenant-platform-resources
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        siegfrid.org/tenant: "true"

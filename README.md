@@ -73,7 +73,7 @@ Tenants have `admin` rights in their namespaces, and their pods share nodes with
 
 ### A default network policy in every namespace
 
-We have `default-network-policy`, which allows pods to accept connections only from other pods in their own namespace. Without it, any pod, a tenant's included, could read every flow in the cluster from Hubble Relay, which has no login, list every Service through istiod's plaintext port, and reach other tenants' pods directly instead of going through the Gateways. All of those connections now time out. Traffic that crosses namespaces on purpose, such as webhooks, probes and the Gateways, is allowed by exceptions in each namespace's policy. If a tenant deletes its policy, Flux Operator puts it back.
+We have `default-network-policy`, which allows pods to accept connections only from other pods in their own namespace. Without it, any pod, a tenant's included, could read every flow in the cluster from Hubble Relay, which has no login, list every Service through istiod's plaintext port, and reach other tenants' pods directly instead of going through the Gateways. All of those connections now time out. Traffic that crosses namespaces on purpose, such as webhooks, probes and the Gateways, is allowed by exceptions in each namespace's policy. The `tenant-platform-resources` admission policy prevents tenants from modifying or deleting it.
 
 ### Egress closed by default, and some addresses closed for good
 
@@ -93,7 +93,7 @@ Tenants' devices join the VPN alongside the admin's, so access is restricted per
 
 ### Admission rules for what Pod Security doesn't cover
 
-Pod Security's `restricted` level blocks root and privileged pods, but it doesn't control where a pod runs or how a Service is exposed. Both matter here. The masters run external-dns, whose Cloudflare token can rewrite every record in the zone, and a Service with external IPs can take over a node's address and port, including the Gateway's (CVE-2020-8554). Two ValidatingAdmissionPolicies in `policies/tenants` close these gaps: tenant pods can't choose a node or tolerate the masters' taint, and tenant Services can only be `ClusterIP`. Tenant pods now run only on the workers. `tenant-01` also deploys `forbidden`, a root pod that Pod Security keeps rejecting, as a standing check that the rule still holds.
+Pod Security's `restricted` level blocks root and privileged pods, but it doesn't control where a pod runs, how a Service is exposed, or whether a tenant can tamper with platform-managed resources in its own namespace. All of those matter here. The masters run external-dns, whose Cloudflare token can rewrite every record in the zone; a Service with external IPs can take over a node's address and port, including the Gateway's (CVE-2020-8554); and a tenant's `admin` role can otherwise delete `default-network-policy` or edit its own Flux sync. Three ValidatingAdmissionPolicies in `policies/tenants` close these gaps: tenant pods can't choose a node or tolerate the masters' taint, tenant Services can only be `ClusterIP`, and platform-managed resources (`siegfrid.org/managed-by: platform`) can't be modified or deleted by tenants. Tenant pods now run only on the workers.
 
 ## Monitoring
 

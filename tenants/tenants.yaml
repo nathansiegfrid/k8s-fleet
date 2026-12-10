@@ -36,6 +36,8 @@ spec:
       metadata:
         name: flux
         namespace: << inputs.tenant >>
+        labels:
+          siegfrid.org/managed-by: platform
 
     # `admin` in the tenant's namespace only: workloads, Services, Roles and
     # Flux objects, but not its ResourceQuota, LimitRange or Namespace.
@@ -44,6 +46,8 @@ spec:
       metadata:
         name: flux
         namespace: << inputs.tenant >>
+        labels:
+          siegfrid.org/managed-by: platform
       roleRef:
         apiGroup: rbac.authorization.k8s.io
         kind: ClusterRole
@@ -56,7 +60,8 @@ spec:
     # The tenant's pods accept connections from its own namespace and the
     # Gateways only, so tenants can't reach each other, and connect out only
     # to their own namespace and DNS. A tenant opens more with its own
-    # NetworkPolicies. It could delete this, and Flux Operator puts it back.
+    # NetworkPolicies. The tenant-platform-resources admission policy prevents
+    # tenants from modifying or deleting it.
     - apiVersion: networking.k8s.io/v1
       kind: NetworkPolicy
       metadata:
@@ -64,6 +69,8 @@ spec:
         namespace: << inputs.tenant >>
         annotations:
           fluxcd.controlplane.io/prune: disabled
+        labels:
+          siegfrid.org/managed-by: platform
       spec:
         podSelector: {}
         policyTypes: [Ingress, Egress]
@@ -120,6 +127,8 @@ spec:
         namespace: << inputs.tenant >>
         annotations:
           fluxcd.controlplane.io/prune: disabled
+        labels:
+          siegfrid.org/managed-by: platform
       spec:
         podSelector:
           matchLabels:
@@ -184,6 +193,8 @@ spec:
     metadata:
       name: tenant
       namespace: << inputs.tenant >>
+      labels:
+        siegfrid.org/managed-by: platform
     spec:
       interval: 5m
       url: << $repository.url >>
@@ -200,6 +211,8 @@ spec:
     metadata:
       name: tenant
       namespace: << inputs.tenant >>
+      labels:
+        siegfrid.org/managed-by: platform
     spec:
       serviceAccountName: flux
       targetNamespace: << inputs.tenant >>
@@ -229,6 +242,8 @@ spec:
       namespace: << inputs.tenant >>
       annotations:
         fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.tenant >>-git
+      labels:
+        siegfrid.org/managed-by: platform
     <<- end >>
 
     <<- if get $repository "sops" >>
@@ -240,6 +255,8 @@ spec:
       namespace: << inputs.tenant >>
       annotations:
         fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.tenant >>-sops-age
+      labels:
+        siegfrid.org/managed-by: platform
     <<- end >>
 
     <<- range $domain := get inputs "domains" | default list >>
