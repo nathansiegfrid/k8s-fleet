@@ -8,7 +8,7 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
 policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission
-tenants/               the tenants ResourceSet, and the sync of its inputs from k8s-tenants
+tenants/               the tenants and tenant-namespaces ResourceSets, and the sync of their inputs from k8s-tenants
 ```
 
 Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`.
@@ -19,15 +19,15 @@ A tenant needs only a git repository to run on the cluster. The platform handles
 
 ### Joining
 
-Each tenant is defined as an input provider in k8s-tenants, a private repository, so tenant details stay out of this one. See [`tenants/sample-provider.yaml`](tenants/sample-provider.yaml) for every available input. The tenants ResourceSet reads these providers and creates the following for each tenant:
+A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([sample](tenants/sample-tenant.yaml)), and its namespaces ([sample](tenants/sample-namespace.yaml)).
 
-- a namespace
-- a flux ServiceAccount with `admin` rights in that namespace (not `cluster-admin`)
-- a Flux sync that pulls the tenant's repository as that ServiceAccount
+The platform creates each namespace and keeps it in sync with its source repository. The tenant has admin rights inside the tenant's own namespaces, except over what the platform manages there (network policies, quota), and no access outside them.
 
-The platform also adds HTTPRoutes, CiliumNetworkPolicies and ObjectStores to Kubernetes' `admin`, `edit` and `view` roles, so a tenant can give a teammate `edit` or `view` in its namespace.
+Like any two namespaces, a tenant's namespaces can't reach each other by default. The tenant can open a path with a network policy on each side. Every namespace that belongs to a tenant can serve that tenant's domains.
 
-Private repositories and SOPS encryption are both supported. The tenant's deploy key or age key is stored encrypted in k8s-tenants and copied into its namespace. From then on, the tenant deploys by pushing to its own repository.
+The platform also adds HTTPRoutes, CiliumNetworkPolicies and ObjectStores to Kubernetes' `admin`, `edit` and `view` roles, so a tenant can give a teammate `edit` or `view` in one of the tenant's namespaces.
+
+Private repositories and SOPS encryption are both supported. Each namespace's deploy key or age key is stored encrypted in k8s-tenants and copied into the namespace. From then on, the tenant deploys by pushing to the namespace's repository.
 
 ### Serving a site
 
@@ -43,19 +43,19 @@ A tenant serves its sites on its own domain, on any DNS provider, without sharin
 
 `public-gateway.siegfrid.org` is the Gateway's own DNS name. Its A records hold the workers' public IPs and are defined in [`dns-endpoint.yaml`](platform/gateway/public-gateway/dns-endpoint.yaml), so when a worker changes, every tenant's domain follows without needing a DNS change on the tenant's side.
 
-cert-manager follows the `_acme-challenge` CNAME to siegfrid.org and writes the DNS-01 challenge record there. For each domain listed in the tenant's provider, it then issues a Let's Encrypt certificate and adds a listener to the Gateways.
+cert-manager follows the `_acme-challenge` CNAME to siegfrid.org and writes the DNS-01 challenge record there. For each domain listed in the tenant's provider, it then issues a Let's Encrypt certificate and adds a listener to the Gateways, which accepts routes only from the tenant's namespaces.
 
 To publish a site, a tenant only needs an HTTPRoute. The certificate renews on its own, and plain HTTP redirects to HTTPS.
 
 ### Opening the network
 
-By default, a tenant's pods can reach only their own namespace and `kube-dns`. Internet access is granted through the tenant's provider in k8s-tenants, which the platform manages. `egress.hosts` is an allowlist of hosts the tenant may reach on port 443.
+By default, a tenant's pods can reach only their own namespace and `kube-dns`. Internet access is granted per namespace through its provider in k8s-tenants, which the platform manages. `egress.hosts` is an allowlist of hosts the namespace may reach on port 443.
 
 Some addresses, including the VPN clients and the cloud metadata service, are always blocked, even if a tenant's own policies try to allow them.
 
 ### Sharing the workers
 
-Each tenant gets a fixed share of the worker nodes. By default, that's 1 CPU of requests, 4Gi of memory limits, 20Gi of volume claims, 20 pods, and 5 volumes. A ResourceQuota enforces this share. The tenant can read it but not change it. To give a tenant more, set the quota field in its provider. Any container that doesn't declare its resources gets a default request of 10m CPU and 64Mi of memory, plus a memory limit of 256Mi. CPU has no default limit, so an app can use spare CPU whenever the node has some.
+Each tenant namespace gets a fixed share of the worker nodes. By default, that's 1 CPU of requests, 4Gi of memory limits, 20Gi of volume claims, 20 pods, and 5 volumes. A ResourceQuota enforces this share. The tenant can read it but not change it. To give a namespace more, set the quota field in its provider. Any container that doesn't declare its resources gets a default request of 10m CPU and 64Mi of memory, plus a memory limit of 256Mi. CPU has no default limit, so an app can use spare CPU whenever the node has some.
 
 ### Running PostgreSQL
 
@@ -65,7 +65,7 @@ Turning backups on for a running `Cluster` restarts its pod, and a backup that s
 
 ### Leaving
 
-To remove a tenant, delete its provider from k8s-tenants. That stops its sync and its VPN access, but the namespace and everything running in it stay, along with the network policy, quota, certificates and listeners. Deleting them is a separate step that someone has to take on purpose, so a mistake in k8s-tenants can't destroy a tenant's data or take its sites down.
+To remove a tenant or namespace, delete its provider from k8s-tenants. Deleting a tenant's provider stops the tenant's VPN access, and deleting a namespace's provider stops the sync. The namespace itself and everything running inside stays, along with the network policy, quota, certificates and listeners. Deleting them is a separate step that someone has to take on purpose, so a mistake in k8s-tenants can't destroy a tenant's data or take its sites down.
 
 ## Security choices
 
@@ -79,7 +79,7 @@ We have `default-network-policy`, which allows pods to accept connections only f
 
 In tenant namespaces, `default-network-policy` also denies egress by default, so tenant pods can connect only to their own namespace and `kube-dns`.
 
-The platform opens internet hosts from each tenant's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each tenant, the ResourceSet writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the tenant's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
+The platform opens internet hosts from each namespace's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each namespace, the ResourceSet writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the namespace's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
 
 A tenant can still open other in-cluster services with its own network policies, such as another app's API, but not the internet: `policies/pod-egress` denies tenant pods every address outside the cluster, so the waypoint is their only way out. It adds Cilium deny rules for the VPN clients and the cloud metadata service too. A Cilium deny wins over any allow, including the tenant's.
 
@@ -143,4 +143,4 @@ Moving or renaming these files breaks the next bootstrap. Once the cluster is up
 ./scripts/validate.sh
 ```
 
-The script builds every kustomization and the tenants ResourceSet (with a sample provider), validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases) and promtool.
+The script builds every kustomization and the two tenant ResourceSets (with sample providers), validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases) and promtool.

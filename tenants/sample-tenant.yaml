@@ -1,0 +1,28 @@
+# Every input the `tenants` ResourceSet reads, so validate.sh can render it.
+# NOT RECONCILED: real tenant providers live in k8s-tenants and follow this shape.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: tenant-00
+  namespace: flux-system
+  labels:
+    siegfrid.org/provider: tenant
+spec:
+  type: Static
+  defaultValues:
+    # The tenant's name. Its namespaces set the same name as `tenant`.
+    tenant: tenant-00
+
+    # Each domain gets a wildcard certificate and a listener on each Gateway
+    # it enables below, open to every namespace of the tenant. The tenant must
+    # CNAME `_acme-challenge.<domain>` to `<domain>.acme.siegfrid.org`.
+    domains:
+      - name: example.com
+        public: true
+        private: true
+        # Also serve the domain's apex, example.com, alongside *.example.com.
+        # Tenant's DNS provider must support a CNAME at the apex.
+        apex: true
+    # The tenant's VPN devices, which may open its private domains.
+    vpnClients:
+      - 10.0.3.100/32

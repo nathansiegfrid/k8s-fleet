@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - tenant-roles.yaml
   - tenants.yaml
+  - tenant-namespaces.yaml
   - inputs

@@ -1,0 +1,42 @@
+# Every input the `tenant-namespaces` ResourceSet reads, so validate.sh can
+# render it.
+# NOT RECONCILED: real namespace providers live in k8s-tenants and follow this
+# shape.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: tenant-00-apps
+  namespace: flux-system
+  labels:
+    siegfrid.org/provider: tenant-namespace
+spec:
+  type: Static
+  defaultValues:
+    # The namespace, and the prefix of its Secrets in tenant-secrets.
+    namespace: tenant-00-apps
+    # The tenant that owns it, as in its provider for the `tenants` ResourceSet.
+    tenant: tenant-00
+    repository:
+      url: ssh://git@github.com/example/apps
+      branch: main
+      # Optional. Defaults to `./`.
+      path: ./deploy
+      # Clone using the deploy key in `tenant-secrets/<namespace>-git`.
+      private: true
+      # Decrypt using the age key in `tenant-secrets/<namespace>-sops-age`.
+      sops: true
+
+    # Optional. Defaults to 1 CPU of requests, 4Gi of memory limits, and 20Gi
+    # of volume claims.
+    quota:
+      cpu: "2"
+      memory: 8Gi
+      storage: 40Gi
+
+    # Optional. What the namespace's pods may reach on the internet. Each host
+    # is reachable on 443 through the shared egress waypoint, checked by its
+    # TLS server name.
+    egress:
+      hosts:
+        - registry.npmjs.org
+        - discord.com
