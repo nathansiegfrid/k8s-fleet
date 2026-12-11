@@ -7,8 +7,9 @@ metadata:
   name: deny-tenant-world
 spec:
   endpointSelector:
-    matchLabels:
-      k8s:io.cilium.k8s.namespace.labels.siegfrid.org/tenant: "true"
+    matchExpressions:
+      - key: k8s:io.cilium.k8s.namespace.labels.siegfrid.org/tenant
+        operator: Exists
   # Deny only this, without making every pod default-deny.
   enableDefaultDeny:
     ingress: false

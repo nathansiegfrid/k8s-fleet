@@ -11,8 +11,9 @@ spec:
   ingress:
     - from:
         - namespaceSelector:
-            matchLabels:
-              siegfrid.org/tenant: "true"
+            matchExpressions:
+              - key: siegfrid.org/tenant
+                operator: Exists
       ports:
         - port: 15008
           protocol: TCP
