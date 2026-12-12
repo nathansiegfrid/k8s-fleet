@@ -1,5 +1,3 @@
-# Every input the `tenant-namespaces` ResourceSet reads, so validate.sh can
-# render it.
 # NOT RECONCILED: real namespace providers live in k8s-tenants and follow this
 # shape.
 apiVersion: fluxcd.controlplane.io/v1
@@ -12,7 +10,9 @@ metadata:
 spec:
   type: Static
   defaultValues:
-    # The namespace, and the prefix of its Secrets in tenant-secrets.
+    # This namespace's git and sops-age Secrets must be defined in the
+    # tenant-secrets namespace, prefixed with this name
+    # (e.g. tenant-00-apps-git).
     namespace: tenant-00-apps
     # The tenant that owns it, as in its provider for the `tenants` ResourceSet.
     tenant: tenant-00

@@ -6,7 +6,7 @@
 # certificates, gateway listeners and VPN access. Any namespace labelled
 # `siegfrid.org/tenant: <tenant-name>` may serve the tenant's domains.
 #
-# Every input is listed in sample-tenant.yaml.
+# Every input is listed in example/tenant-input.yaml.
 # The namespaces themselves are defined in tenant-namespaces.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet

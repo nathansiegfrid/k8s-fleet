@@ -41,18 +41,18 @@ done < <(find . -name kustomization.yaml -not -path './.git/*' | sort)
 
 # kubeconform only sees the ResourceSet itself, not what it generates.
 # The tenant ResourceSets read providers from a separate k8s-tenants repo,
-# so we render them with sample inputs here.
+# so we render them with the example inputs here.
 while IFS= read -r file; do
   echo "==> $file (rendered)"
   args=(-f "$file")
-  [[ $file == tenants/tenants.yaml ]] && args+=(--inputs-from-provider tenants/sample-tenant.yaml)
-  [[ $file == tenants/tenant-namespaces.yaml ]] && args+=(--inputs-from-provider tenants/sample-namespace.yaml)
+  [[ $file == tenants/tenants.yaml ]] && args+=(--inputs-from-provider tenants/example/tenant-input.yaml)
+  [[ $file == tenants/tenant-namespaces.yaml ]] && args+=(--inputs-from-provider tenants/example/tenant-namespace-input.yaml)
   flux-operator build resourceset "${args[@]}" | kubeconform -strict -summary "${schemas[@]}" || status=1
 done < <(grep -rl --include='*.yaml' '^kind: ResourceSet$' clusters platform policies tenants | sort)
 
 # The charts' values come from the providers through the ResourceSets, so
-# render each sample's HelmRelease. helm checks the values against the
-# chart's schema. Takes the ResourceSet ($1) and the sample provider ($2).
+# render each example's HelmRelease. helm checks the values against the
+# chart's schema. Takes the ResourceSet ($1) and the example provider ($2).
 render_chart() {
   local spec chart release namespace
   spec=$(flux-operator build resourceset -f "$1" --inputs-from-provider "$2" \
@@ -65,8 +65,8 @@ render_chart() {
   helm template "$release" "$chart" -n "$namespace" -f "$tmp_values" \
     | kubeconform -strict -summary "${schemas[@]}" || status=1
 }
-render_chart tenants/tenants.yaml tenants/sample-tenant.yaml
-render_chart tenants/tenant-namespaces.yaml tenants/sample-namespace.yaml
+render_chart tenants/tenants.yaml tenants/example/tenant-input.yaml
+render_chart tenants/tenant-namespaces.yaml tenants/example/tenant-namespace-input.yaml
 
 echo "==> Prometheus rules"
 while IFS= read -r file; do

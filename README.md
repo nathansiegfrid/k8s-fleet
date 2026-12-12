@@ -19,7 +19,7 @@ A tenant needs only a git repository to run on the cluster. The platform handles
 
 ### Joining
 
-A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([sample](tenants/sample-tenant.yaml)), and its namespaces ([sample](tenants/sample-namespace.yaml)).
+A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([example](tenants/example/tenant-input.yaml)), and its namespaces ([example](tenants/example/tenant-namespace-input.yaml)).
 
 The platform creates each namespace and keeps it in sync with its source repository. The tenant has admin rights inside the tenant's own namespaces, except over what the platform manages there (network policies, quota), and no access outside them.
 
@@ -143,4 +143,4 @@ Moving or renaming these files breaks the next bootstrap. Once the cluster is up
 ./scripts/validate.sh
 ```
 
-The script builds every kustomization, the two tenant ResourceSets (with sample providers) and the charts they install, validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases), helm, yq and promtool.
+The script builds every kustomization, the two tenant ResourceSets (with the example inputs) and the charts they install, validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases), helm, yq and promtool.

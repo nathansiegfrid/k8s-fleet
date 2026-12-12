@@ -1,8 +1,8 @@
 # One input provider per tenant namespace, from the private k8s-tenants
 # repository. Flux Operator creates each namespace and copies in its keys,
 # then installs charts/tenant-namespace in it, for its Flux sync and what
-# fences it in. `sample-namespace.yaml` lists every input. The tenant's
-# domains and VPN access are in tenants.yaml.
+# fences it in. `example/tenant-namespace-input.yaml` lists every input. The
+# tenant's domains and VPN access are in tenants.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
