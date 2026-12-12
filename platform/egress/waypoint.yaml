@@ -48,8 +48,8 @@ data:
                   memory: 256Mi
 
 ---
-# Each namespace's ServiceEntries, written here by the tenant-namespaces
-# ResourceSet, route through it.
+# Each namespace's ServiceEntries, written by the tenant-namespace chart,
+# route through this waypoint.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:

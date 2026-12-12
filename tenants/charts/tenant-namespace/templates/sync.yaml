@@ -1,0 +1,46 @@
+# Flux syncs the namespace's repository into it, as the flux ServiceAccount
+# in rbac.yaml.
+{{- with .Values.repository }}
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: tenant
+  labels:
+    siegfrid.org/managed-by: platform
+spec:
+  interval: 5m
+  url: {{ .url }}
+  ref:
+    branch: {{ .branch }}
+  {{- if .private }}
+  # Copied from tenant-secrets by the tenant-namespaces ResourceSet.
+  secretRef:
+    name: tenant-git
+  {{- end }}
+
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant
+  labels:
+    siegfrid.org/managed-by: platform
+spec:
+  serviceAccountName: flux
+  targetNamespace: {{ $.Release.Namespace }}
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: tenant
+  path: {{ .path }}
+  prune: true
+  # Leave the namespace's workloads running if this Kustomization is
+  # deleted, e.g. when its provider is removed.
+  deletionPolicy: Orphan
+  {{- if .sops }}
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  {{- end }}
+{{- end }}

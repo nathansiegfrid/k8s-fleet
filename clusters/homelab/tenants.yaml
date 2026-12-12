@@ -12,7 +12,7 @@ spec:
 
   dependsOn:
     - name: gateway
-    # The ResourceSet writes each tenant's ServiceEntries there.
+    # The tenant-namespace chart writes each namespace's ServiceEntries there.
     - name: egress
     - name: host-firewall
     - name: pod-egress

@@ -1,0 +1,6 @@
+# A tenant namespace's Flux sync, and what fences it in: its network policies,
+# quota, limits and egress. The tenant-namespaces ResourceSet installs it in
+# every tenant namespace, with values from the namespace's provider.
+apiVersion: v2
+name: tenant-namespace
+version: 0.1.0

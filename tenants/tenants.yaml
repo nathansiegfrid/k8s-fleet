@@ -1,8 +1,13 @@
-# One input provider per tenant (a person or customer), from the private
-# k8s-tenants repository. Flux Operator generates the tenant's certificates,
-# listeners and VPN access from the template below; every namespace labelled
-# with the tenant's name may serve its domains. `sample-tenant.yaml` lists
-# every input. The namespaces themselves are in tenant-namespaces.yaml.
+# Installs charts/tenant once for each tenant (a person or customer).
+#
+# Each tenant has its own ResourceSetInputProvider, kept in the private
+# k8s-tenants repository. Flux Operator turns each provider into a
+# HelmRelease named after the tenant. That release sets up the tenant's
+# certificates, gateway listeners and VPN access. Any namespace labelled
+# `siegfrid.org/tenant: <tenant-name>` may serve the tenant's domains.
+#
+# Every input is listed in sample-tenant.yaml.
+# The namespaces themselves are defined in tenant-namespaces.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -15,102 +20,32 @@ spec:
         matchLabels:
           siegfrid.org/provider: tenant
 
-  resourcesTemplate: |
-    <<- range $domain := get inputs "domains" | default list >>
-    <<- $name := $domain.name | replace "." "-" >>
-    ---
-    # The certificate and listeners stay if the tenant's provider goes, so its
-    # sites keep serving until someone removes them on purpose.
-    apiVersion: cert-manager.io/v1
-    kind: Certificate
-    metadata:
-      name: << $name >>-tls
-      namespace: gateway
-      annotations:
-        fluxcd.controlplane.io/prune: disabled
-    spec:
-      secretName: << $name >>-tls
-      dnsNames:
-        - << printf "*.%s" $domain.name | quote >>
-        <<- if get $domain "apex" >>
-        - << $domain.name >>
-        <<- end >>
-      issuerRef:
-        kind: ClusterIssuer
-        name: letsencrypt
-
-    <<- range $gateway := list "public" "private" >>
-    <<- if get $domain $gateway >>
-    ---
-    apiVersion: gateway.networking.k8s.io/v1
-    kind: ListenerSet
-    metadata:
-      name: << $name >>-<< $gateway >>
-      namespace: gateway
-      annotations:
-        fluxcd.controlplane.io/prune: disabled
-    spec:
-      parentRef:
-        name: << $gateway >>-gateway
-      # Routes match a listener by hostname, so they needn't name one.
-      listeners:
-        <<- $listeners := list (dict "name" "https" "hostname" (printf "*.%s" $domain.name)) >>
-        <<- if get $domain "apex" >>
-        <<- $listeners = append $listeners (dict "name" "https-apex" "hostname" $domain.name) >>
-        <<- end >>
-        <<- range $listener := $listeners >>
-        - name: << $listener.name >>
-          protocol: HTTPS
-          port: 443
-          hostname: << $listener.hostname | quote >>
-          tls:
-            mode: Terminate
-            certificateRefs:
-              - name: << $name >>-tls
-          allowedRoutes:
-            namespaces:
-              from: Selector
-              selector:
-                matchExpressions:
-                  - key: siegfrid.org/tenant
-                    operator: In
-                    values: [<< inputs.tenant >>]
-        <<- end >>
-    <<- end >>
-    <<- end >>
-    <<- end >>
-
-    <<- $hosts := list >>
-    <<- range $domain := get inputs "domains" | default list >>
-    <<- if get $domain "private" >>
-    <<- $hosts = append $hosts (printf "*.%s" $domain.name) >>
-    <<- $hosts = append $hosts (printf "*.%s:443" $domain.name) >>
-    <<- if get $domain "apex" >>
-    <<- $hosts = append $hosts $domain.name >>
-    <<- $hosts = append $hosts (printf "%s:443" $domain.name) >>
-    <<- end >>
-    <<- end >>
-    <<- end >>
-    <<- if and $hosts (get inputs "vpnClients") >>
-    ---
-    # The tenant's VPN devices may open its private domains. Only emitted with
-    # hosts: a rule without them would allow every name.
-    apiVersion: security.istio.io/v1
-    kind: AuthorizationPolicy
-    metadata:
-      name: << inputs.tenant >>
-      namespace: gateway
-    spec:
-      targetRefs:
-        - group: gateway.networking.k8s.io
-          kind: Gateway
-          name: private-gateway
-      action: ALLOW
-      rules:
-        - from:
-            - source:
-                ipBlocks: << get inputs "vpnClients" | toJson >>
-          to:
-            - operation:
-                hosts: << $hosts | toJson >>
-    <<- end >>
+  resources:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: << inputs.tenant >>
+        namespace: flux-system
+      spec:
+        serviceAccountName: helm-controller
+        interval: 1h
+        timeout: 5m
+        chart:
+          spec:
+            chart: ./tenants/charts/tenant
+            # Upgrade on every commit, so a chart change applies without a
+            # version bump.
+            reconcileStrategy: Revision
+            sourceRef:
+              kind: GitRepository
+              name: flux-system
+        # The chart reads the tenant's name from the release's.
+        releaseName: << inputs.tenant >>
+        targetNamespace: gateway
+        storageNamespace: flux-system
+        # Put back what someone changes by hand.
+        driftDetection:
+          mode: enabled
+        values:
+          domains: << get inputs "domains" | default list | toJson >>
+          vpnClients: << get inputs "vpnClients" | default list | toJson >>

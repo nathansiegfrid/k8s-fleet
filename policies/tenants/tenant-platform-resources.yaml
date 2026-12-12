@@ -1,6 +1,6 @@
-# Tenants can't change or delete what the tenant-namespaces ResourceSet puts
-# in their namespaces, or set `siegfrid.org/` labels, which would lock them out
-# of their own objects. Flux and Kubernetes' own controllers still can.
+# Tenants can't change or delete what the tenant-namespaces ResourceSet and
+# the tenant-namespace chart put in their namespaces, or set `siegfrid.org/`
+# labels, which would lock them out of their own objects.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

@@ -1,0 +1,44 @@
+{{- with .Values.egress.hosts }}
+# The hosts the namespace may reach on 443, through the shared egress
+# waypoint. Istio gives each host its own address and lookup.
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: {{ $.Release.Namespace }}
+  namespace: egress
+  labels:
+    istio.io/use-waypoint: egress-waypoint
+spec:
+  location: MESH_EXTERNAL
+  resolution: DNS
+  hosts:
+    {{- toYaml . | nindent 4 }}
+  ports:
+    - number: 443
+      name: tls
+      protocol: TLS
+
+---
+# What the waypoint lets through from this namespace: its own hosts, checked
+# by TLS server name, so a shared CDN address doesn't open every site
+# behind it.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ $.Release.Namespace }}
+  namespace: egress
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: egress-waypoint
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces: [{{ $.Release.Namespace | quote }}]
+      when:
+        - key: connection.sni
+          values:
+            {{- toYaml . | nindent 12 }}
+{{- end }}

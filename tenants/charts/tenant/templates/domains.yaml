@@ -1,0 +1,63 @@
+{{- range $domain := .Values.domains }}
+{{- $name := $domain.name | replace "." "-" }}
+---
+# The certificate and listeners stay if the tenant's provider goes, so its
+# sites keep serving until someone removes them on purpose.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-tls
+  namespace: gateway
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  secretName: {{ $name }}-tls
+  dnsNames:
+    - {{ printf "*.%s" $domain.name | quote }}
+    {{- if $domain.apex }}
+    - {{ $domain.name }}
+    {{- end }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+
+{{- range $gateway := list "public" "private" }}
+{{- if get $domain $gateway }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: {{ $name }}-{{ $gateway }}
+  namespace: gateway
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  parentRef:
+    name: {{ $gateway }}-gateway
+  # Routes match a listener by hostname, so they needn't name one.
+  listeners:
+    {{- $listeners := list (dict "name" "https" "hostname" (printf "*.%s" $domain.name)) }}
+    {{- if $domain.apex }}
+    {{- $listeners = append $listeners (dict "name" "https-apex" "hostname" $domain.name) }}
+    {{- end }}
+    {{- range $listener := $listeners }}
+    - name: {{ $listener.name }}
+      protocol: HTTPS
+      port: 443
+      hostname: {{ $listener.hostname | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ $name }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: siegfrid.org/tenant
+                operator: In
+                values: [{{ $.Release.Name | quote }}]
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

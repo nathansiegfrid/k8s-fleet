@@ -8,7 +8,7 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
 policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission
-tenants/               the tenants and tenant-namespaces ResourceSets, and the sync of their inputs from k8s-tenants
+tenants/               tenant RBAC, ResourceSets, and Helm charts
 ```
 
 Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`.
@@ -79,7 +79,7 @@ We have `default-network-policy`, which allows pods to accept connections only f
 
 In tenant namespaces, `default-network-policy` also denies egress by default, so tenant pods can connect only to their own namespace and `kube-dns`.
 
-The platform opens internet hosts from each namespace's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each namespace, the ResourceSet writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the namespace's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
+The platform opens internet hosts from each namespace's provider. Traffic to them passes through a shared Istio ambient waypoint in the `egress` namespace (`platform/egress`): for each namespace, the `tenant-namespace` chart writes a ServiceEntry and an AuthorizationPolicy there, and the waypoint admits a connection only if its TLS server name is listed in the namespace's `egress.hosts`. Filtering by address alone isn't enough, because a CDN such as Cloudflare serves every site it fronts from each of its addresses, so allowing one address would allow them all. Tenants don't write ServiceEntries themselves: ambient mode ignores `exportTo`, so one tenant's ServiceEntry would take over that host for every tenant.
 
 A tenant can still open other in-cluster services with its own network policies, such as another app's API, but not the internet: `policies/pod-egress` denies tenant pods every address outside the cluster, so the waypoint is their only way out. It adds Cilium deny rules for the VPN clients and the cloud metadata service too. A Cilium deny wins over any allow, including the tenant's.
 
@@ -143,4 +143,4 @@ Moving or renaming these files breaks the next bootstrap. Once the cluster is up
 ./scripts/validate.sh
 ```
 
-The script builds every kustomization and the two tenant ResourceSets (with sample providers), validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases) and promtool.
+The script builds every kustomization, the two tenant ResourceSets (with sample providers) and the charts they install, validates the output against the Kubernetes and CRD schemas, checks Prometheus's rules, and fails if any `*.sops.yaml` file isn't encrypted. CI runs it on every push to `main` and on pull requests. It needs kustomize or kubectl, [kubeconform](https://github.com/yannh/kubeconform), the [flux-operator CLI](https://github.com/controlplaneio-fluxcd/flux-operator/releases), helm, yq and promtool.

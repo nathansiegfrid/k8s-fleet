@@ -2,14 +2,18 @@
 # Check what Flux will apply:
 #   1. every *.sops.yaml file is actually encrypted, and
 #   2. every kustomization builds and matches the Kubernetes and CRD schemas,
-#   3. every ResourceSet renders to objects that match them too, and
-#   4. every Prometheus rule file passes promtool.
-# Needs kustomize (or kubectl), kubeconform, the flux-operator CLI and promtool.
+#   3. every ResourceSet renders to objects that match them too,
+#   4. the tenant charts render from them and match too, and
+#   5. every Prometheus rule file passes promtool.
+# Needs kustomize (or kubectl), kubeconform, the flux-operator CLI, helm, yq
+# and promtool.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 status=0
+tmp_values=$(mktemp)
+trap 'rm -f "$tmp_values"' EXIT
 
 echo "==> SOPS files"
 while IFS= read -r file; do
@@ -45,6 +49,24 @@ while IFS= read -r file; do
   [[ $file == tenants/tenant-namespaces.yaml ]] && args+=(--inputs-from-provider tenants/sample-namespace.yaml)
   flux-operator build resourceset "${args[@]}" | kubeconform -strict -summary "${schemas[@]}" || status=1
 done < <(grep -rl --include='*.yaml' '^kind: ResourceSet$' clusters platform policies tenants | sort)
+
+# The charts' values come from the providers through the ResourceSets, so
+# render each sample's HelmRelease. helm checks the values against the
+# chart's schema. Takes the ResourceSet ($1) and the sample provider ($2).
+render_chart() {
+  local spec chart release namespace
+  spec=$(flux-operator build resourceset -f "$1" --inputs-from-provider "$2" \
+    | yq 'select(.kind == "HelmRelease") | .spec')
+  chart=$(yq '.chart.spec.chart' <<<"$spec") release=$(yq '.releaseName' <<<"$spec")
+  namespace=$(yq '.targetNamespace' <<<"$spec")
+  echo "==> $chart (rendered from $2)"
+  yq '.values' <<<"$spec" > "$tmp_values"
+  helm lint --quiet "$chart" -f "$tmp_values" >/dev/null || status=1
+  helm template "$release" "$chart" -n "$namespace" -f "$tmp_values" \
+    | kubeconform -strict -summary "${schemas[@]}" || status=1
+}
+render_chart tenants/tenants.yaml tenants/sample-tenant.yaml
+render_chart tenants/tenant-namespaces.yaml tenants/sample-namespace.yaml
 
 echo "==> Prometheus rules"
 while IFS= read -r file; do

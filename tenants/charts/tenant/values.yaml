@@ -1,0 +1,10 @@
+# Each domain gets a wildcard certificate and a listener on each Gateway it
+# enables, open to every namespace labelled with the tenant's name.
+#   - name: example.com
+#     public: true
+#     private: true
+#     apex: true  # also serve example.com itself
+domains: []
+
+# The tenant's VPN devices, which may open its private domains.
+vpnClients: []

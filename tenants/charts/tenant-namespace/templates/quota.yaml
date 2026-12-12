@@ -1,0 +1,33 @@
+# The namespace's share of the workers, which it can read but not change.
+# Set `quota` in the namespace's provider to change it.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: default-resource-quota
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  hard:
+    requests.cpu: {{ .Values.quota.cpu | quote }}
+    limits.memory: {{ .Values.quota.memory | quote }}
+    requests.storage: {{ .Values.quota.storage | quote }}
+    pods: "20"
+    persistentvolumeclaims: "5"
+
+---
+# The quota needs every container to declare what it counts, so this
+# fills in what a container leaves out. CPU gets no default limit.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limit-range
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 10m
+        memory: 64Mi
+      default:
+        memory: 256Mi

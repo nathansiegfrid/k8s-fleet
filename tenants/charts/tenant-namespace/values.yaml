@@ -1,0 +1,19 @@
+# The repository Flux syncs into the namespace. `url` is required.
+repository:
+  branch: main
+  path: ./
+  # Clone with the deploy key, and decrypt with the age key, that the
+  # tenant-namespaces ResourceSet copies in.
+  private: false
+  sops: false
+
+# The namespace's share of the workers.
+quota:
+  cpu: "1"
+  # Also caps memory requests, which can't exceed limits.
+  memory: 4Gi
+  storage: 20Gi
+
+# What the namespace's pods may reach on the internet, on 443.
+egress:
+  hosts: []

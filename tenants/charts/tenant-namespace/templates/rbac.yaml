@@ -1,0 +1,25 @@
+# The namespace's own Flux identity: `admin` in this namespace only. Allows
+# workloads, Services, Roles and Flux objects, but not its ResourceQuota,
+# LimitRange or Namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux
+  labels:
+    siegfrid.org/managed-by: platform
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux
+  labels:
+    siegfrid.org/managed-by: platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+subjects:
+  - kind: ServiceAccount
+    name: flux
+    namespace: {{ .Release.Namespace }}

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # kubectl, which builds the kustomizations, is preinstalled on the runner.
+      # kubectl, helm, and yq are preinstalled on the runner.
       - name: Install kubeconform, the flux-operator CLI and promtool
         run: |
           curl -sfL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz \

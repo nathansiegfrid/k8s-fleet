@@ -1,0 +1,7 @@
+# A tenant's domains and VPN access: per domain a certificate and a listener
+# on each Gateway, and an AuthorizationPolicy for the tenant's VPN devices.
+# The tenants ResourceSet installs it once per tenant, named after the tenant,
+# with values from the tenant's provider.
+apiVersion: v2
+name: tenant
+version: 0.1.0
