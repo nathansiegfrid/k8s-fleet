@@ -31,12 +31,13 @@ server:
       configMap: prometheus-rules
       readOnly: true
 
-  # local-path doesn't enforce a volume's size, so retentionSize is what
-  # keeps the data under it.
-  retention: 15d
-  retentionSize: 8GB
+  # Keeps 30 days of data. retentionSize is only a backstop, sized so 30 days
+  # still fit if the series grow by about half. local-path doesn't enforce a
+  # volume's size, so retentionSize is what keeps the data under it.
+  retention: 30d
+  retentionSize: 24GB
   persistentVolume:
-    size: 10Gi
+    size: 30Gi
 
   resources:
     requests:
@@ -114,12 +115,12 @@ serverFiles:
               - __meta_kubernetes_endpointslice_port_name
             regex: kubernetes;https
             action: keep
-        # Drop the buckets of histograms nothing reads yet, about 54,000 series.
+        # Drop the buckets of histograms nothing reads yet, about 82,000 series.
         # Their _sum and _count stay, so averages still work; only percentiles
         # go. apiserver_request_duration_seconds keeps its buckets for latency.
         metric_relabel_configs:
           - source_labels: [__name__]
-            regex: (etcd_request_duration_seconds|apiserver_request_sli_duration_seconds|apiserver_request_body_size_bytes|apiserver_watch_list_duration_seconds|apiserver_watch_cache_read_wait_seconds|apiserver_response_sizes|apiserver_watch_events_sizes)_bucket
+            regex: (etcd_request_duration_seconds|apiserver_request_sli_duration_seconds|apiserver_request_body_size_bytes|apiserver_watch_list_duration_seconds|apiserver_watch_cache_read_wait_seconds|apiserver_response_sizes|apiserver_watch_events_sizes|apiserver_watch_events_dispatch_duration_seconds|apiserver_storage_list_duration_seconds|apiserver_watch_cache_initialization_duration_seconds)_bucket
             action: drop
 
       # Each kubelet, found as a node at its InternalIP and kubelet port.
