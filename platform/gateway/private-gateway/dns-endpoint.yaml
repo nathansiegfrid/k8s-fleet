@@ -1,4 +1,4 @@
-# DNS name for this Gateway, pointing at the workers' WireGuard addresses.
+# DNS name for this Gateway, pointing at the gateway workers' WireGuard addresses.
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
@@ -9,7 +9,5 @@ spec:
     - dnsName: private-gateway.siegfrid.org
       recordType: A
       targets:
-        - 10.0.0.11
-        - 10.0.0.12
         - 10.0.0.13
         - 10.0.0.14

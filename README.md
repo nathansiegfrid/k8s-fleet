@@ -31,17 +31,17 @@ Private repositories and SOPS encryption are both supported. Each namespace's de
 
 ### Serving a site
 
-Two shared Gateways take traffic from outside the cluster, and each runs a pod on every worker:
+Two shared Gateways take traffic from outside the cluster, and each runs a pod on every worker that k8s-infra puts in `k8s_gateway_nodes`:
 
-- `public-gateway` serves on the workers' public IPs.
-- `private-gateway` serves on the workers' private IPs to VPN clients.
+- `public-gateway` serves behind an OCI load balancer that forwards to those workers.
+- `private-gateway` serves on those workers' WireGuard IPs to VPN clients.
 
 A tenant serves its sites on its own domain, on any DNS provider, without sharing any credentials. To achieve this, two CNAME records are required from the tenant:
 
 - `*.<domain>` (or each subdomain), pointing to `public-gateway.siegfrid.org`
 - `_acme-challenge.<domain>`, pointing to `<domain>.acme.siegfrid.org`
 
-`public-gateway.siegfrid.org` is the Gateway's own DNS name. Its A records hold the workers' public IPs and are defined in [`dns-endpoint.yaml`](platform/gateway/public-gateway/dns-endpoint.yaml), so when a worker changes, every tenant's domain follows without needing a DNS change on the tenant's side.
+`public-gateway.siegfrid.org` is the Gateway's own DNS name. Its A record holds the load balancer's public IP and is defined in [`dns-endpoint.yaml`](platform/gateway/public-gateway/dns-endpoint.yaml), so when a gateway worker changes, every tenant's domain follows without needing a DNS change on the tenant's side.
 
 cert-manager follows the `_acme-challenge` CNAME to siegfrid.org and writes the DNS-01 challenge record there. For each domain listed in the tenant's provider, it then issues a Let's Encrypt certificate and adds a listener to the Gateways, which accepts routes only from the tenant's namespaces.
 
