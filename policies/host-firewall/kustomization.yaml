@@ -1,5 +1,6 @@
-# Cilium host firewall for the RKE2 nodes. Ingress to a node is denied unless a
-# rule below allows it; egress is unrestricted.
+# Applies the Cilium host firewall to the RKE2 nodes.
+# Ingress to a node is denied unless allowed in one of these policies.
+# Egress from a node is not restricted.
 #
 # Port references:
 # https://docs.rke2.io/install/requirements#inbound-network-rules

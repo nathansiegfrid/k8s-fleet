@@ -7,7 +7,7 @@ spec:
     matchLabels:
       node-role.kubernetes.io/control-plane: "true"
   ingress:
-    # etcd from this master.
+    # Allow etcd from this master.
     - fromEntities:
         - host
       toPorts:
@@ -17,9 +17,9 @@ spec:
             - port: "2380" # etcd peer
               protocol: TCP
 
-    # From the other masters, and not from workers. fromNodes needs
-    # nodeSelectorLabels in Cilium's values: without it, this rule matches
-    # nothing, and the masters lose etcd.
+    # Allow etcd from the other masters, not from workers.
+    # fromNodes needs nodeSelectorLabels in Cilium's values: if not enabled,
+    # this rule matches nothing, and the masters lose etcd.
     - fromNodes:
         - matchLabels:
             node-role.kubernetes.io/control-plane: "true"
@@ -30,10 +30,10 @@ spec:
             - port: "2380" # etcd peer
               protocol: TCP
 
-    # From a master that's joining: it isn't a node yet, so only its
-    # WireGuard IP identifies it. k8s-infra keeps the masters' WireGuard IPs
-    # in 10.0.0.0/29 (10.0.0.1 to 10.0.0.7), apart from workers and admin
-    # machines.
+    # Allow etcd from master nodes that are still joining.
+    # Cilium doesn't treat them as cluster nodes yet, so the rule above won't
+    # match. k8s-infra keeps the masters' WireGuard IPs in 10.0.0.0/29
+    # (10.0.0.1 to 10.0.0.7), separate from workers.
     - fromCIDR:
         - 10.0.0.0/29
       toPorts:

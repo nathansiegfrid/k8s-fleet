@@ -6,7 +6,7 @@ spec:
   nodeSelector:
     matchLabels: {}
   ingress:
-    # Public: ping, ICMP errors, and WireGuard.
+    # Allow ping, ICMP errors, and WireGuard from anywhere.
     # HTTP(S) ports aren't defined here. On nodes with Gateway pods, the traffic
     # goes straight to those pods, bypassing host rules. Allow the ports from
     # the Gateway's NetworkPolicy. Nodes without Gateway pods keep 80 and 443 closed.
@@ -28,7 +28,7 @@ spec:
             - port: "41820" # WireGuard
               protocol: UDP
 
-    # Kubelet API and metrics.
+    # Allow Kubelet API and metrics.
     - fromEntities:
         - kube-apiserver
         - host
@@ -38,7 +38,7 @@ spec:
             - port: "10250"
               protocol: TCP
 
-    # Kubelet API from metrics-server and Prometheus pods.
+    # Allow Kubelet API from metrics-server and Prometheus pods.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -52,7 +52,7 @@ spec:
             - port: "10250"
               protocol: TCP
 
-    # node-exporter from Prometheus pods.
+    # Allow node-exporter from Prometheus pods.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
@@ -63,8 +63,8 @@ spec:
             - port: "9100"
               protocol: TCP
 
-    # Cilium health checks. Every node's agent probes every other node's on
-    # 4240, as `remote-node`.
+    # Allow Cilium health checks.
+    # Cilium's node agents probe each other on 4240 as `remote-node`.
     - fromEntities:
         - health
         - host
@@ -74,7 +74,7 @@ spec:
             - port: "4240"
               protocol: TCP
 
-    # Hubble Relay gathers every node's flows from its Hubble server.
+    # Allow Hubble Relay to collect flows from each node's Hubble server.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cilium-system
@@ -84,7 +84,7 @@ spec:
             - port: "4244"
               protocol: TCP
 
-    # Cilium VXLAN overlay between nodes.
+    # Allow Cilium VXLAN overlay between nodes.
     - fromEntities:
         - host
         - remote-node

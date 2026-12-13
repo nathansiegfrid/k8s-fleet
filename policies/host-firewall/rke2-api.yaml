@@ -7,7 +7,7 @@ spec:
     matchLabels:
       node-role.kubernetes.io/control-plane: "true"
   ingress:
-    # Kubernetes API from inside the cluster.
+    # Allow Kubernetes API from inside the cluster.
     - fromEntities:
         - cluster
       toPorts:
@@ -15,9 +15,10 @@ spec:
             - port: "6443"
               protocol: TCP
 
-    # RKE2 supervisor API from nodes. Don't remove, this does not overlap with
-    # the WireGuard CIDR below: Cilium doesn't match cluster nodes by CIDR, so
-    # would remove the nodes' access to this port.
+    # Allow RKE2 supervisor API from nodes.
+    # DO NOT REMOVE. This rule isn't covered by the WireGuard CIDR rule below.
+    # Cilium doesn't match cluster nodes by CIDR, so removing it would cut the
+    # nodes off from this port.
     - fromEntities:
         - host
         - remote-node
@@ -26,8 +27,8 @@ spec:
             - port: "9345" # RKE2 supervisor API
               protocol: TCP
 
-    # Kubernetes API and RKE2 supervisor API from nodes that are still joining.
-    # Cilium doesn't treat them as cluster nodes yet, so the identities above
+    # Allow Kubernetes API and RKE2 supervisor API from nodes that are still
+    # joining. Cilium doesn't treat them as cluster nodes yet, so the rule above
     # won't match.
     - fromCIDR:
         - 10.0.0.0/24
@@ -38,7 +39,7 @@ spec:
             - port: "9345" # RKE2 supervisor API
               protocol: TCP
 
-    # Kubernetes API from VPN clients.
+    # Allow Kubernetes API from VPN clients.
     - fromCIDR:
         - 10.0.3.0/24
       toPorts:

@@ -7,8 +7,9 @@ spec:
   nodeSelector:
     matchLabels: {}
   ingress:
-    # SSH only from the admin's machine at 10.0.3.3. If it's lost, the nodes
-    # are still reachable through the cloud's web console.
+    # Allow SSH only from the admin's machine at 10.0.3.3.
+    # When locked out, the master nodes are still accessible through the cloud's
+    # web console.
     - fromCIDR:
         - 10.0.3.3/32
       toPorts:
