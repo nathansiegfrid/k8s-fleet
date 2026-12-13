@@ -81,16 +81,20 @@ socketLB:
 hubble:
   enabled: true
   # Counts drops and policy verdicts on each node's agent, at :9965, for
-  # Prometheus and the Grafana Network Policy dashboard. Labeled by source and
-  # destination workload and namespace, or the reserved identity (host, world)
-  # for traffic from outside a pod.
+  # Prometheus and the Grafana Network Policy dashboard.
+  #
+  # Source and destination are labeled with their namespace and the first of:
+  # - the app, from the pod's `app.kubernetes.io/name`, `k8s-app` or `app` label
+  # - the workload, such as a Deployment
+  # - the pod, for unlabeled pods on other nodes
+  # - the reserved identity (host, world), for traffic from outside a pod
   #
   # No `flow` metric: one series per pair of workloads talking is too many.
   # No `dns` metric: it needs Cilium's L7 proxy, which is off.
   metrics:
     enabled:
-      - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
-      - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
+      - drop:sourceContext=app|workload-name|pod-name|reserved-identity;destinationContext=app|workload-name|pod-name|reserved-identity;labelsContext=source_namespace,destination_namespace
+      - policy:sourceContext=app|workload-name|pod-name|reserved-identity;destinationContext=app|workload-name|pod-name|reserved-identity;labelsContext=source_namespace,destination_namespace
   relay:
     enabled: true
     resources:
