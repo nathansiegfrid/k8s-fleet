@@ -31,6 +31,12 @@ server:
       configMap: prometheus-rules
       readOnly: true
 
+  # Keeps Prometheus on worker-sg11-hstgr, because:
+  # - Hostinger backs up that whole VPS weekly, its local-path volume included
+  # - the volume is local-path, so a pod elsewhere would start with no data
+  nodeSelector:
+    kubernetes.io/hostname: worker-sg11-hstgr
+
   # Keeps 30 days of data. retentionSize is only a backstop, sized so 30 days
   # still fit if the series grow by about half. local-path doesn't enforce a
   # volume's size, so retentionSize is what keeps the data under it.
