@@ -9,7 +9,8 @@ groups:
         annotations:
           summary: "Prometheus failed to evaluate rules in {{ $labels.rule_group }}"
 
-      # Past the size limit, the oldest data goes before its 15 days.
+      # Warns that the series have grown enough for the size limit to start
+      # cutting the 30 days short. 30 days normally fill about two thirds.
       - alert: PrometheusRetentionLimitNear
         expr: prometheus_tsdb_storage_blocks_bytes / prometheus_tsdb_retention_limit_bytes > 0.90
         for: 1h
@@ -17,3 +18,12 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus's storage is at {{ $value | humanizePercentage }} of its size limit"
+
+      # Fires when the size limit deleted data, which means data younger than
+      # 30 days is gone. Stays firing for a day after each deletion.
+      - alert: PrometheusDataDeletedEarly
+        expr: increase(prometheus_tsdb_size_retentions_total[1d]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus deleted data to stay under its size limit, before its 30 days"
