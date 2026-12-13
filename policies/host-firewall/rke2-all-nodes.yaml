@@ -52,7 +52,7 @@ spec:
             - port: "10250"
               protocol: TCP
 
-    # Allow node-exporter from Prometheus pods.
+    # Allow node-exporter and Hubble metrics from Prometheus pods.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
@@ -61,6 +61,8 @@ spec:
       toPorts:
         - ports:
             - port: "9100"
+              protocol: TCP
+            - port: "9965"
               protocol: TCP
 
     # Allow Cilium health checks.

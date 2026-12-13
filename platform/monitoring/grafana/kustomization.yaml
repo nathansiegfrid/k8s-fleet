@@ -23,5 +23,6 @@ configMapGenerator:
       - dashboards/cluster-health.json
       - dashboards/istio-control-plane.json
       - dashboards/postgres.json
+      - dashboards/network-policy.json
     options:
       disableNameSuffixHash: true

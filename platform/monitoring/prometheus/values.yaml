@@ -173,6 +173,20 @@ serverFiles:
           - source_labels: [__meta_kubernetes_node_name]
             target_label: node
 
+      # Hubble's drop and policy-verdict counts from each node's Cilium agent,
+      # which runs on the host network. Like node-exporter, the address is
+      # rewritten from the kubelet's port, here to 9965.
+      - job_name: hubble
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__address__]
+            regex: (.+):\d+
+            replacement: ${1}:9965
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+
       # One replica behind a Service, so a fixed target is enough.
       - job_name: kube-state-metrics
         static_configs:

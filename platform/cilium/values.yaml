@@ -80,6 +80,17 @@ socketLB:
 # port-forward, never a route.
 hubble:
   enabled: true
+  # Counts drops and policy verdicts on each node's agent, at :9965, for
+  # Prometheus and the Grafana Network Policy dashboard. Labeled by source and
+  # destination workload and namespace, or the reserved identity (host, world)
+  # for traffic from outside a pod.
+  #
+  # No `flow` metric: one series per pair of workloads talking is too many.
+  # No `dns` metric: it needs Cilium's L7 proxy, which is off.
+  metrics:
+    enabled:
+      - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
+      - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
   relay:
     enabled: true
     resources:
