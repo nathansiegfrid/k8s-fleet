@@ -7,7 +7,7 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 ```
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
-policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission
+policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission, admin access
 tenants/               tenant RBAC, ResourceSets, and Helm charts
 ```
 

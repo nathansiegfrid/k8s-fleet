@@ -1,0 +1,23 @@
+# Binds cluster-admin to the user in each admin machine's client certificate,
+# such as admin-1.
+#
+# Each admin machine has its own key and a short-lived certificate, issued
+# through the CertificateSigningRequest API. To revoke a machine's access,
+# remove its user from `subjects`.
+#
+# RKE2's own admin kubeconfig stays on the masters as break-glass access,
+# because:
+# - the kubeconfig's user is in system:masters, which RBAC can't limit
+# - only a new CA can revoke the kubeconfig's certificate
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-admins
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: admin-1
