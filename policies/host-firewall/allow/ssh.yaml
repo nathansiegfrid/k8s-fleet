@@ -4,6 +4,9 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: ssh
 spec:
+  # Adds allow rules only. default-deny/default-deny.yaml turns on default deny.
+  enableDefaultDeny:
+    ingress: false
   nodeSelector:
     matchLabels: {}
   ingress:

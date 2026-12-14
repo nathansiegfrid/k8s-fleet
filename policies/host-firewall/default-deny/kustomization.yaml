@@ -1,0 +1,9 @@
+# Turns on the Cilium host firewall's default deny for ingress to every RKE2
+# node. Ingress is then denied unless a policy in ../allow allows it.
+#
+# Flux applies this after ../allow. Deleting host-default-deny opens every node
+# again.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - default-deny.yaml

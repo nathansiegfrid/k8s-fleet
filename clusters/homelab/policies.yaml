@@ -4,7 +4,7 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: host-firewall
+  name: host-firewall-allow
   namespace: flux-system
 spec:
   serviceAccountName: kustomize-controller
@@ -18,7 +18,29 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./policies/host-firewall
+  path: ./policies/host-firewall/allow
+  prune: true
+  wait: true
+
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: host-firewall-default-deny
+  namespace: flux-system
+spec:
+  serviceAccountName: kustomize-controller
+  interval: 10m
+  timeout: 5m
+
+  # Turns on default deny only after every allow rule is in place.
+  dependsOn:
+    - name: host-firewall-allow
+
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./policies/host-firewall/default-deny
   prune: true
   wait: true
 

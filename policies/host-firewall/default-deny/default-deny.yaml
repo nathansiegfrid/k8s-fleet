@@ -1,0 +1,12 @@
+# Turns on default deny for ingress to every RKE2 node. This policy allows
+# nothing itself: the policies in ../allow do.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: host-default-deny
+spec:
+  nodeSelector:
+    matchLabels: {}
+  # An empty rule selects the nodes without allowing any traffic.
+  ingress:
+    - {}

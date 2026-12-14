@@ -3,6 +3,9 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: rke2-all-nodes
 spec:
+  # Adds allow rules only. default-deny/default-deny.yaml turns on default deny.
+  enableDefaultDeny:
+    ingress: false
   nodeSelector:
     matchLabels: {}
   ingress:

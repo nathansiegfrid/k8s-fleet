@@ -1,0 +1,21 @@
+# Applies the host firewall's allow rules to the RKE2 nodes. Egress from a node
+# is not restricted.
+#
+# Each policy here sets enableDefaultDeny.ingress to false, so applying these
+# policies, in any order, opens nothing and closes nothing. Flux applies them
+# before ../default-deny, which turns on default deny. Otherwise, a node can
+# deny the API, etcd, or SSH before their allow rules arrive, and Flux loses the
+# API connection it needs to apply them.
+#
+# A new policy here needs enableDefaultDeny.ingress set to false too.
+#
+# Port references:
+# https://docs.rke2.io/install/requirements#inbound-network-rules
+# https://docs.cilium.io/en/latest/security/policy/layer3/#entities-based
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ssh.yaml
+  - rke2-all-nodes.yaml
+  - rke2-api.yaml
+  - rke2-etcd.yaml
