@@ -49,7 +49,9 @@ spec:
         namespace: flux-system
       spec:
         serviceAccountName: helm-controller
-        interval: 1h
+        # Reconciles as often as a Kustomization, since the chart lives in
+        # this repository.
+        interval: 10m
         timeout: 5m
         chart:
           spec:
