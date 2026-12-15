@@ -27,8 +27,13 @@ spec:
 
   values:
     kind: DaemonSet
+    # Runs the Gateway only on workers that k8s-infra labels from a master.
+    #
+    # A kubelet can't set labels under node-restriction.kubernetes.io/ on its
+    # own Node, so a worker someone takes over can't add this label to get a
+    # Gateway pod.
     nodeSelector:
-      siegfrid.org/public-gateway: "true"
+      node-restriction.kubernetes.io/public-gateway: "true"
     autoscaling:
       enabled: false
     labels:
