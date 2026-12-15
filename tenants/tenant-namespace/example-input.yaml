@@ -11,7 +11,7 @@ spec:
   type: Static
   defaultValues:
     # This namespace's git and sops-age Secrets must be defined in the
-    # tenant-secrets namespace, prefixed with this name
+    # tenant-system namespace, prefixed with this name
     # (e.g. tenant-00-apps-git).
     namespace: tenant-00-apps
     # The tenant that owns it, as in its provider for the `tenants` ResourceSet.
@@ -21,9 +21,9 @@ spec:
       branch: main
       # Optional. Defaults to `./`.
       path: ./deploy
-      # Clone using the deploy key in `tenant-secrets/<namespace>-git`.
+      # Clone using the deploy key in `tenant-system/<namespace>-git`.
       private: true
-      # Decrypt using the age key in `tenant-secrets/<namespace>-sops-age`.
+      # Decrypt using the age key in `tenant-system/<namespace>-sops-age`.
       sops: true
 
     # Optional. Defaults to 1 CPU of requests, 4Gi of memory limits, and 20Gi

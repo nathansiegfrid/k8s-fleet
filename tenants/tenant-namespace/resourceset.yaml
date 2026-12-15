@@ -1,8 +1,9 @@
 # One input provider per tenant namespace, from the private k8s-tenants
-# repository. Flux Operator creates each namespace and copies in its keys,
-# then installs the chart beside this file in it, for its Flux sync and what
-# fences it in. `example-input.yaml` lists every input. The tenant's domains
-# and VPN access are in ../tenant/resourceset.yaml.
+# repository. Flux Operator creates each namespace, then installs the chart
+# beside this file in it, for its Flux sync and what fences it in. The sync
+# reads the namespace's deploy key and age key from tenant-system.
+# `example-input.yaml` lists every input. The tenant's domains and VPN
+# access are in ../tenant/resourceset.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -16,8 +17,8 @@ spec:
           siegfrid.org/provider: tenant-namespace
 
   resources:
-    # Defined here instead of in the chart because the keys below are copied
-    # into the namespace before the chart runs.
+    # Defined here instead of in the chart, so the namespace exists before
+    # the HelmRelease below installs into it.
     - apiVersion: v1
       kind: Namespace
       metadata:
@@ -70,47 +71,3 @@ spec:
           repository: << inputs.repository | toJson >>
           quota: << get inputs "quota" | default dict | toJson >>
           egress: << get inputs "egress" | default dict | toJson >>
-
-  # Copies each namespace's git and sops-age keys from the tenant-secrets
-  # namespace into this namespace. The keys are defined in k8s-tenants and are
-  # copied again each time this ResourceSet reconciles. After a key rotation,
-  # run k8s-tenants' scripts/reconcile.sh to trigger an immediate reconcile.
-  #
-  # This is done here instead of in the chart because:
-  # - helm-controller ignores the `copyFrom` annotation.
-  # - Helm's `lookup` would store every key in the release history. It also
-  #   returns nothing under `helm template`, so validate.sh would render no
-  #   Secrets.
-  #
-  # Copying the keys also fails fast, unlike k8s-tenants applying the keys
-  # straight into each namespace. A missing key fails this whole ResourceSet
-  # with an error naming the missing Secret, and no namespace is created or
-  # updated until the key exists. k8s-tenants' validate.sh catches a missing
-  # key before it reaches the cluster.
-  resourcesTemplate: |
-    <<- $repository := inputs.repository >>
-    <<- if get $repository "private" >>
-    ---
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: tenant-git
-      namespace: << inputs.namespace >>
-      annotations:
-        fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.namespace >>-git
-      labels:
-        siegfrid.org/managed-by: platform
-    <<- end >>
-
-    <<- if get $repository "sops" >>
-    ---
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: sops-age
-      namespace: << inputs.namespace >>
-      annotations:
-        fluxcd.controlplane.io/copyFrom: tenant-secrets/<< inputs.namespace >>-sops-age
-      labels:
-        siegfrid.org/managed-by: platform
-    <<- end >>

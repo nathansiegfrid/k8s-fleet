@@ -1,10 +1,16 @@
-# The namespace's own Flux identity: `admin` in this namespace only. Allows
-# workloads, Services, Roles and Flux objects, but not its ResourceQuota,
-# LimitRange or Namespace.
+# Creates the ServiceAccount that the namespace's Kustomization applies the
+# repository as, in tenant-system with the Kustomization, and gives it `admin`
+# in this namespace only. `admin` allows workloads, Services, Roles and
+# RoleBindings, but not the namespace's ResourceQuota, LimitRange or
+# Namespace.
+#
+# The ServiceAccount lives outside this namespace, so tenants can't run pods
+# as it or mint its tokens.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: flux
+  name: {{ .Release.Namespace }}-sync
+  namespace: tenant-system
   labels:
     siegfrid.org/managed-by: platform
 
@@ -12,7 +18,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: flux
+  name: sync
   labels:
     siegfrid.org/managed-by: platform
 roleRef:
@@ -21,5 +27,5 @@ roleRef:
   name: admin
 subjects:
   - kind: ServiceAccount
-    name: flux
-    namespace: {{ .Release.Namespace }}
+    name: {{ .Release.Namespace }}-sync
+    namespace: tenant-system

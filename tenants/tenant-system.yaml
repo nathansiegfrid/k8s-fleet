@@ -1,0 +1,17 @@
+# Holds the platform's objects for each tenant namespace, where tenants have
+# no rights:
+#   - each tenant namespace's deploy key and age key, from k8s-tenants
+#   - each tenant namespace's GitRepository and Kustomization, and the
+#     ServiceAccount the Kustomization applies as (tenant-namespace/chart)
+#
+# Keeping the keys and the sync here, out of the tenant namespace, means
+# tenants can't read the keys. policies/tenants/tenant-system-tokens.yaml
+# stops anyone from minting a long-lived token for a ServiceAccount here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tenant-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

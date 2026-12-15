@@ -1,10 +1,13 @@
-# Flux syncs the namespace's repository into it, as the flux ServiceAccount
-# in rbac.yaml.
+# Syncs the namespace's repository into the namespace. The GitRepository and
+# Kustomization live in tenant-system, beside the deploy key and age key they
+# read, so tenants can't read the keys. The Kustomization applies as the
+# ServiceAccount in rbac.yaml, which has `admin` in this namespace only.
 {{- with .Values.repository }}
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
-  name: tenant
+  name: {{ $.Release.Namespace }}
+  namespace: tenant-system
   labels:
     siegfrid.org/managed-by: platform
 spec:
@@ -13,25 +16,26 @@ spec:
   ref:
     branch: {{ .branch }}
   {{- if .private }}
-  # Copied from tenant-secrets by the tenant-namespaces ResourceSet.
+  # Defined in k8s-tenants.
   secretRef:
-    name: tenant-git
+    name: {{ $.Release.Namespace }}-git
   {{- end }}
 
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: tenant
+  name: {{ $.Release.Namespace }}
+  namespace: tenant-system
   labels:
     siegfrid.org/managed-by: platform
 spec:
-  serviceAccountName: flux
+  serviceAccountName: {{ $.Release.Namespace }}-sync
   targetNamespace: {{ $.Release.Namespace }}
   interval: 10m
   sourceRef:
     kind: GitRepository
-    name: tenant
+    name: {{ $.Release.Namespace }}
   path: {{ .path }}
   prune: true
   # Leave the namespace's workloads running if this Kustomization is
@@ -40,7 +44,8 @@ spec:
   {{- if .sops }}
   decryption:
     provider: sops
+    # Defined in k8s-tenants.
     secretRef:
-      name: sops-age
+      name: {{ $.Release.Namespace }}-sops-age
   {{- end }}
 {{- end }}

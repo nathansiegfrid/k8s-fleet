@@ -1,6 +1,6 @@
-# tenant-inputs SA has access only to:
+# The tenant-inputs ServiceAccount, which applies k8s-tenants, can write only:
 # - ResourceSetInputProviders in flux-system namespace
-# - Secrets in tenant-secrets namespace
+# - Secrets in tenant-system namespace
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -38,7 +38,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: tenant-inputs
-  namespace: tenant-secrets
+  namespace: tenant-system
 rules:
   - apiGroups: [""]
     resources: [secrets]
@@ -49,7 +49,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: tenant-inputs
-  namespace: tenant-secrets
+  namespace: tenant-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

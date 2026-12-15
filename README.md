@@ -8,11 +8,11 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
 policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission, admin access
-tenants/               tenant roles and the sync of k8s-tenants (inputs/)
+tenants/               the tenant-system namespace, tenant roles, and the sync of k8s-tenants (inputs/)
 tenants/<provider>/    per provider label (tenant, tenant-namespace): its ResourceSet, the chart it installs, an example input
 ```
 
-Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`.
+Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`. Tenant namespaces have no `flux` ServiceAccount: each namespace's sync runs from `tenant-system` as a ServiceAccount of its own.
 
 ## For tenants
 
@@ -28,7 +28,7 @@ Like any two namespaces, a tenant's namespaces can't reach each other by default
 
 The platform also adds HTTPRoutes, CiliumNetworkPolicies and ObjectStores to Kubernetes' `admin`, `edit` and `view` roles, so a tenant can give a teammate `edit` or `view` in one of the tenant's namespaces.
 
-Private repositories and SOPS encryption are both supported. Each namespace's deploy key or age key is stored encrypted in k8s-tenants and copied into the namespace. From then on, the tenant deploys by pushing to the namespace's repository.
+Private repositories and SOPS encryption are both supported. Each namespace's deploy key or age key is stored encrypted in k8s-tenants and kept outside the namespace, so no one given rights in the namespace can read the keys. From then on, the tenant deploys by pushing to the namespace's repository. The repository holds plain manifests or a Kustomize overlay. Flux objects committed to it, such as a HelmRelease, don't run.
 
 ### Serving a site
 
@@ -94,7 +94,11 @@ Tenants' devices join the VPN alongside the admin's, so access is restricted per
 
 ### Admission rules for what Pod Security doesn't cover
 
-Pod Security's `restricted` level blocks root and privileged pods, but it doesn't control where a pod runs, how a Service is exposed, or whether a tenant can tamper with platform-managed resources in its own namespace. All of those matter here. The masters run external-dns, whose Cloudflare token can rewrite every record in the zone; a Service with external IPs can take over a node's address and port, including the Gateway's (CVE-2020-8554); and a tenant's `admin` role can otherwise delete `default-network-policy` or edit its own Flux sync. Three ValidatingAdmissionPolicies in `policies/tenants` close these gaps: tenant pods can't choose a node or tolerate the masters' taint, tenant Services can only be `ClusterIP`, and platform-managed resources (`siegfrid.org/managed-by: platform`) can't be modified or deleted by tenants. Tenant pods now run only on the workers.
+Pod Security's `restricted` level blocks root and privileged pods, but it doesn't control where a pod runs, how a Service is exposed, or whether a tenant can tamper with platform-managed resources in its own namespace. All of those matter here. The masters run external-dns, whose Cloudflare token can rewrite every record in the zone; a Service with external IPs can take over a node's address and port, including the Gateway's (CVE-2020-8554); and a tenant's `admin` role can otherwise delete `default-network-policy`. Three ValidatingAdmissionPolicies in `policies/tenants` close these gaps: tenant pods can't choose a node or tolerate the masters' taint, tenant Services can only be `ClusterIP`, and platform-managed resources (`siegfrid.org/managed-by: platform`) can't be modified or deleted by tenants. Tenant pods now run only on the workers.
+
+### Keys and identities out of the tenants' reach
+
+Anyone who can create a pod in a namespace can read every Secret in that namespace, and RBAC can't deny single Secrets. So each tenant namespace's deploy key and age key stay in `tenant-system`, together with the GitRepository and Kustomization that read them, and the ServiceAccount the Kustomization applies as. Tenants have no rights in `tenant-system`. k8s-tenants can write Secrets in `tenant-system`, and a ServiceAccount token Secret would get a token that never expires. A fourth ValidatingAdmissionPolicy, `tenant-system-tokens`, rejects those Secrets in `tenant-system`.
 
 ## Monitoring
 
