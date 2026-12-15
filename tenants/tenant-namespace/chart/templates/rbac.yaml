@@ -29,3 +29,92 @@ subjects:
   - kind: ServiceAccount
     name: {{ .Release.Namespace }}-sync
     namespace: tenant-system
+
+---
+# Gives `edit` here to the owning tenant's ServiceAccount, and to those of the
+# tenants in `access.edit`. The ServiceAccounts are in tenant-system, where
+# only the admin can issue their tokens.
+#
+# `edit` doesn't allow Roles or RoleBindings, so a tenant shares a namespace
+# through `access` in k8s-tenants. The namespace's repository is applied with
+# `admin`, though, so whoever can push to the repository can still commit a
+# RoleBinding. `edit` also allows reading the namespace's Secrets, but the
+# deploy key and age key stay in tenant-system.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-editors
+  labels:
+    siegfrid.org/managed-by: platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+{{- range prepend .Values.access.edit (required "tenant is required" .Values.tenant) }}
+  - kind: ServiceAccount
+    name: {{ . }}
+    namespace: tenant-system
+{{- end }}
+{{- with .Values.access.view }}
+
+---
+# Gives `view` here to the tenants in `access.view`. `view` reads most
+# objects but not Secrets, and can't exec into or port-forward to pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-viewers
+  labels:
+    siegfrid.org/managed-by: platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+{{- range . }}
+  - kind: ServiceAccount
+    name: {{ . }}
+    namespace: tenant-system
+{{- end }}
+{{- end }}
+
+---
+# Lets the tenants who work here read the namespace's GitRepository and
+# Kustomization in tenant-system, by name only, to see whether the sync
+# succeeded: kubectl -n tenant-system get kustomization <namespace>
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Namespace }}-sync-status
+  namespace: tenant-system
+  labels:
+    siegfrid.org/managed-by: platform
+rules:
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [gitrepositories]
+    resourceNames: [{{ .Release.Namespace }}]
+    verbs: [get]
+  - apiGroups: [kustomize.toolkit.fluxcd.io]
+    resources: [kustomizations]
+    resourceNames: [{{ .Release.Namespace }}]
+    verbs: [get]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-sync-status
+  namespace: tenant-system
+  labels:
+    siegfrid.org/managed-by: platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Namespace }}-sync-status
+subjects:
+{{- range concat (list .Values.tenant) .Values.access.edit .Values.access.view }}
+  - kind: ServiceAccount
+    name: {{ . }}
+    namespace: tenant-system
+{{- end }}

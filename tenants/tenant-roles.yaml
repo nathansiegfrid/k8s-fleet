@@ -1,5 +1,6 @@
-# Add the types tenants use to Kubernetes' admin, edit and view roles, so a
-# tenant who gives a teammate edit or view gives them these too.
+# Adds HTTPRoutes, CiliumNetworkPolicies, and ObjectStores to Kubernetes'
+# admin, edit, and view roles. Tenants get `edit` or `view` in their
+# namespaces, and those roles don't include these types by default.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

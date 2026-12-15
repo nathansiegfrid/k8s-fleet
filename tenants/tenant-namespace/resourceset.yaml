@@ -2,8 +2,8 @@
 # repository. Flux Operator creates each namespace, then installs the chart
 # beside this file in it, for its Flux sync and what fences it in. The sync
 # reads the namespace's deploy key and age key from tenant-system.
-# `example-input.yaml` lists every input. The tenant's domains and VPN
-# access are in ../tenant/resourceset.yaml.
+# `example-input.yaml` lists every input. The tenant's domains, VPN access,
+# and ServiceAccount are in ../tenant/resourceset.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -71,3 +71,5 @@ spec:
           repository: << inputs.repository | toJson >>
           quota: << get inputs "quota" | default dict | toJson >>
           egress: << get inputs "egress" | default dict | toJson >>
+          tenant: << inputs.tenant >>
+          access: << get inputs "access" | default dict | toJson >>

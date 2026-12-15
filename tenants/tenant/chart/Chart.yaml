@@ -1,6 +1,7 @@
-# A tenant's domains and VPN access: per domain a certificate and a listener
-# on each Gateway, and an AuthorizationPolicy for the tenant's VPN devices.
-# The tenants ResourceSet installs it once per tenant, named after the tenant,
+# A tenant's domains, VPN access, and kubectl identity: per domain a
+# certificate and a listener on each Gateway, an AuthorizationPolicy for the
+# tenant's VPN devices, and a ServiceAccount in tenant-system. The tenants
+# ResourceSet installs the chart once per tenant, named after the tenant,
 # with values from the tenant's provider.
 apiVersion: v2
 name: tenant

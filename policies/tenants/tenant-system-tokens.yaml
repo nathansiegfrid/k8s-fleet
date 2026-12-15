@@ -3,9 +3,11 @@
 # Kubernetes fills a Secret of type `kubernetes.io/service-account-token` with
 # a token that never expires, for the ServiceAccount the Secret names. In
 # tenant-system, anyone who can create Secrets could then mint a token for a
-# namespace sync, which has `admin` in a tenant namespace. k8s-tenants' `tenant-inputs` Kustomization creates
+# tenant's kubectl identity, or for a namespace sync that has `admin` in a
+# tenant namespace. k8s-tenants' `tenant-inputs` Kustomization creates
 # Secrets there, so a bad commit to k8s-tenants could do this. Nothing
-# needs these Secrets.
+# needs these Secrets: scripts/tenant-kubeconfig.sh issues short-lived
+# tokens with `kubectl create token`.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

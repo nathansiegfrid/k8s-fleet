@@ -16,6 +16,7 @@ spec:
     namespace: tenant-00-apps
     # The tenant that owns it, as in its provider for the `tenants` ResourceSet.
     tenant: tenant-00
+
     repository:
       url: ssh://git@github.com/example/apps
       branch: main
@@ -25,6 +26,15 @@ spec:
       private: true
       # Decrypt using the age key in `tenant-system/<namespace>-sops-age`.
       sops: true
+
+    # Optional. Other tenants who also work in this namespace, through their
+    # kubeconfigs. `edit` can change objects and read Secrets. `view` can
+    # only read objects other than Secrets.
+    access:
+      edit:
+        - tenant-01
+      view:
+        - tenant-02
 
     # Optional. Defaults to 1 CPU of requests, 4Gi of memory limits, and 20Gi
     # of volume claims.

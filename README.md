@@ -22,13 +22,13 @@ A tenant needs only a git repository to run on the cluster. The platform handles
 
 A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([example](tenants/tenant/example-input.yaml)), and its namespaces ([example](tenants/tenant-namespace/example-input.yaml)).
 
-The platform creates each namespace and keeps it in sync with its source repository. The tenant has admin rights inside the tenant's own namespaces, except over what the platform manages there (network policies, quota), and no access outside them.
+The platform creates each namespace and keeps it in sync with its source repository. The namespace's Flux sync applies what the tenant commits with `admin` rights in that namespace, except over what the platform manages there (network policies, quota). The admin also hands the tenant a kubeconfig that has `edit` in the tenant's own namespaces and no access outside them. The kubeconfig's token lasts 30 days.
 
 Like any two namespaces, a tenant's namespaces can't reach each other by default. The tenant can open a path with a network policy on each side. Every namespace that belongs to a tenant can serve that tenant's domains.
 
-The platform also adds HTTPRoutes, CiliumNetworkPolicies and ObjectStores to Kubernetes' `admin`, `edit` and `view` roles, so a tenant can give a teammate `edit` or `view` in one of the tenant's namespaces.
+To share a namespace with another tenant, list that tenant under `access.edit` or `access.view` in the namespace's provider. `edit` can change objects and read Secrets. `view` can read every object except Secrets. Both roles include HTTPRoutes, CiliumNetworkPolicies, and ObjectStores.
 
-Private repositories and SOPS encryption are both supported. Each namespace's deploy key or age key is stored encrypted in k8s-tenants and kept outside the namespace, so no one given rights in the namespace can read the keys. From then on, the tenant deploys by pushing to the namespace's repository. The repository holds plain manifests or a Kustomize overlay. Flux objects committed to it, such as a HelmRelease, don't run.
+Private repositories and SOPS encryption are both supported. Each namespace's deploy key or age key is stored encrypted in k8s-tenants and kept outside the namespace, so neither the tenant nor anyone it shares the namespace with can read the keys. From then on, the tenant deploys by pushing to the namespace's repository, and checks that the push applied with `kubectl -n tenant-system get kustomization <namespace>`. The repository holds plain manifests or a Kustomize overlay. Flux objects committed to it, such as a HelmRelease, don't run.
 
 ### Serving a site
 
@@ -66,7 +66,7 @@ Turning backups on for a running `Cluster` restarts its pod, and a backup that s
 
 ### Leaving
 
-To remove a tenant or namespace, delete its provider from k8s-tenants. Deleting a tenant's provider stops the tenant's VPN access, and deleting a namespace's provider stops the sync. The namespace itself and everything running inside stays, along with the network policy, quota, certificates and listeners. Deleting them is a separate step that someone has to take on purpose, so a mistake in k8s-tenants can't destroy a tenant's data or take its sites down.
+To remove a tenant or namespace, delete its provider from k8s-tenants. Deleting a tenant's provider stops the tenant's VPN access and revokes the tenant's kubeconfig, and deleting a namespace's provider stops the sync. The namespace itself and everything running inside stays, along with the network policy, quota, certificates and listeners. Deleting them is a separate step that someone has to take on purpose, so a mistake in k8s-tenants can't destroy a tenant's data or take its sites down.
 
 ## Security choices
 
@@ -90,7 +90,7 @@ Every node is a VPS with a public IP, and the providers share no private network
 
 ### Each VPN device reaches only what it needs
 
-Tenants' devices join the VPN alongside the admin's, so access is restricted per device at two layers: At the network layer, the host firewall lets every VPN client reach the Kubernetes API but limits SSH to the admin's primary machine. On the API, a tenant authenticates with its own kubeconfig, and RBAC confines it to its namespace. At the application layer, the private Gateway preserves each client's source IP, and an AuthorizationPolicy lists the hostnames each device may reach. Envoy answers any other request with a 403. So a tenant's device can be limited to their own domains.
+Tenants' devices join the VPN alongside the admin's, so access is restricted per device at two layers: At the network layer, the host firewall lets every VPN client reach the Kubernetes API but limits SSH to the admin's primary machine. On the API, a tenant authenticates with its own kubeconfig, and RBAC confines the tenant to its own namespaces and the namespaces shared with it. At the application layer, the private Gateway preserves each client's source IP, and an AuthorizationPolicy lists the hostnames each device may reach. Envoy answers any other request with a 403. So a tenant's device can be limited to their own domains.
 
 ### Admission rules for what Pod Security doesn't cover
 
@@ -98,7 +98,7 @@ Pod Security's `restricted` level blocks root and privileged pods, but it doesn'
 
 ### Keys and identities out of the tenants' reach
 
-Anyone who can create a pod in a namespace can read every Secret in that namespace, and RBAC can't deny single Secrets. So each tenant namespace's deploy key and age key stay in `tenant-system`, together with the GitRepository and Kustomization that read them, and the ServiceAccount the Kustomization applies as. Tenants have no rights in `tenant-system`. k8s-tenants can write Secrets in `tenant-system`, and a ServiceAccount token Secret would get a token that never expires. A fourth ValidatingAdmissionPolicy, `tenant-system-tokens`, rejects those Secrets in `tenant-system`.
+Anyone who can create a pod in a namespace can read every Secret in that namespace, and RBAC can't deny single Secrets. So each tenant namespace's deploy key and age key stay in `tenant-system`, together with the GitRepository and Kustomization that read them, and the ServiceAccount the Kustomization applies as. Tenants have no rights in `tenant-system`, beyond reading their own namespaces' sync status. The tenants' kubectl ServiceAccounts live there too, so only the admin can issue their tokens, with `scripts/tenant-kubeconfig.sh`. Each token lasts 30 days. k8s-tenants can write Secrets in `tenant-system`, and a ServiceAccount token Secret would get a token that never expires. A fourth ValidatingAdmissionPolicy, `tenant-system-tokens`, rejects those Secrets in `tenant-system`.
 
 ## Monitoring
 

@@ -1,0 +1,17 @@
+# Creates the tenant's ServiceAccount, which the tenant's kubeconfig
+# authenticates as.
+#
+# scripts/tenant-kubeconfig.sh issues the ServiceAccount's tokens, and
+# tenant-namespace/chart gives it `edit` in the tenant's namespaces, and
+# `edit` or `view` in any namespace that lists the tenant under `access`. To
+# revoke every token, delete the ServiceAccount. Flux recreates the
+# ServiceAccount without the old tokens at the release's next reconcile.
+# Unlike the certificates, the ServiceAccount goes when the tenant's provider
+# goes, so a removed tenant loses kubectl access.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}
+  namespace: tenant-system
+  labels:
+    siegfrid.org/managed-by: platform

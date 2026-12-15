@@ -17,3 +17,10 @@ quota:
 # What the namespace's pods may reach on the internet, on 443.
 egress:
   hosts: []
+
+# The tenant that owns the namespace. Required.
+tenant: ""
+# Other tenants who also work here, by name, with `edit` or `view`.
+access:
+  edit: []
+  view: []

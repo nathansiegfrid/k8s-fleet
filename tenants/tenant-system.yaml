@@ -1,5 +1,7 @@
-# Holds the platform's objects for each tenant namespace, where tenants have
-# no rights:
+# Holds the platform's objects for each tenant and tenant namespace, where
+# tenants have no rights:
+#   - each tenant's ServiceAccount, which the tenant's kubeconfig
+#     authenticates as (tenant/chart)
 #   - each tenant namespace's deploy key and age key, from k8s-tenants
 #   - each tenant namespace's GitRepository and Kustomization, and the
 #     ServiceAccount the Kustomization applies as (tenant-namespace/chart)
