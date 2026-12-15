@@ -1,4 +1,5 @@
-# Installs charts/tenant once for each tenant (a person or customer).
+# Installs the chart beside this file once for each tenant (a person or
+# customer).
 #
 # Each tenant has its own ResourceSetInputProvider, kept in the private
 # k8s-tenants repository. Flux Operator turns each provider into a
@@ -6,8 +7,8 @@
 # certificates, gateway listeners and VPN access. Any namespace labelled
 # `siegfrid.org/tenant: <tenant-name>` may serve the tenant's domains.
 #
-# Every input is listed in example/tenant-input.yaml.
-# The namespaces themselves are defined in tenant-namespaces.yaml.
+# Every input is listed in example-input.yaml.
+# The namespaces themselves are defined in ../tenant-namespace/resourceset.yaml.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -32,7 +33,7 @@ spec:
         timeout: 5m
         chart:
           spec:
-            chart: ./tenants/charts/tenant
+            chart: ./tenants/tenant/chart
             # Upgrade on every commit, so a chart change applies without a
             # version bump.
             reconcileStrategy: Revision

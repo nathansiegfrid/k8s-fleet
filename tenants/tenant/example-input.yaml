@@ -22,6 +22,7 @@ spec:
         # Also serve the domain's apex, example.com, alongside *.example.com.
         # Tenant's DNS provider must support a CNAME at the apex.
         apex: true
+
     # The tenant's VPN devices, which may open its private domains.
     vpnClients:
       - 10.0.3.100/32

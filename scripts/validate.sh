@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Check what Flux will apply:
-#   1. every *.sops.yaml file is actually encrypted, and
+#   1. every *.sops.yaml file is actually encrypted,
 #   2. every kustomization builds and matches the Kubernetes and CRD schemas,
-#   3. every ResourceSet renders to objects that match them too,
-#   4. the tenant charts render from them and match too, and
-#   5. every Prometheus rule file passes promtool.
+#   3. each tenants/<provider>/ ResourceSet, and the chart it installs,
+#      render from the example input to objects that match them too, and
+#   4. every Prometheus rule file passes promtool.
 # Needs kustomize (or kubectl), kubeconform, the flux-operator CLI, helm, yq
 # and promtool.
 
@@ -39,34 +39,27 @@ while IFS= read -r file; do
   build "$dir" | kubeconform -strict -summary -skip Secret "${schemas[@]}" || status=1
 done < <(find . -name kustomization.yaml -not -path './.git/*' | sort)
 
-# kubeconform only sees the ResourceSet itself, not what it generates.
-# The tenant ResourceSets read providers from a separate k8s-tenants repo,
-# so we render them with the example inputs here.
-while IFS= read -r file; do
-  echo "==> $file (rendered)"
-  args=(-f "$file")
-  [[ $file == tenants/tenants.yaml ]] && args+=(--inputs-from-provider tenants/example/tenant-input.yaml)
-  [[ $file == tenants/tenant-namespaces.yaml ]] && args+=(--inputs-from-provider tenants/example/tenant-namespace-input.yaml)
-  flux-operator build resourceset "${args[@]}" | kubeconform -strict -summary "${schemas[@]}" || status=1
-done < <(grep -rl --include='*.yaml' '^kind: ResourceSet$' clusters platform policies tenants | sort)
+# kubeconform only sees a ResourceSet itself, not what it generates. Each
+# tenants/<provider>/ folder holds a ResourceSet, the chart it installs, and
+# an example input, since the real inputs live in k8s-tenants. Render the
+# ResourceSet with the example, then render the chart with the values the
+# example's HelmRelease passes. helm checks those values against the chart's
+# schema.
+for dir in tenants/*/; do
+  dir=${dir%/}
+  [[ -f $dir/resourceset.yaml ]] || continue
+  echo "==> $dir (rendered from example-input.yaml)"
+  rendered=$(flux-operator build resourceset -f "$dir/resourceset.yaml" \
+    --inputs-from-provider "$dir/example-input.yaml") || { status=1; continue; }
+  kubeconform -strict -summary "${schemas[@]}" <<<"$rendered" || status=1
 
-# The charts' values come from the providers through the ResourceSets, so
-# render each example's HelmRelease. helm checks the values against the
-# chart's schema. Takes the ResourceSet ($1) and the example provider ($2).
-render_chart() {
-  local spec chart release namespace
-  spec=$(flux-operator build resourceset -f "$1" --inputs-from-provider "$2" \
-    | yq 'select(.kind == "HelmRelease") | .spec')
-  chart=$(yq '.chart.spec.chart' <<<"$spec") release=$(yq '.releaseName' <<<"$spec")
-  namespace=$(yq '.targetNamespace' <<<"$spec")
-  echo "==> $chart (rendered from $2)"
-  yq '.values' <<<"$spec" > "$tmp_values"
-  helm lint --quiet "$chart" -f "$tmp_values" >/dev/null || status=1
-  helm template "$release" "$chart" -n "$namespace" -f "$tmp_values" \
+  spec=$(yq 'select(.kind == "HelmRelease") | .spec' <<<"$rendered")
+  yq '.values' <<<"$spec" >"$tmp_values"
+  helm lint --quiet "$dir/chart" -f "$tmp_values" >/dev/null || status=1
+  helm template "$(yq '.releaseName' <<<"$spec")" "$dir/chart" \
+    -n "$(yq '.targetNamespace' <<<"$spec")" -f "$tmp_values" \
     | kubeconform -strict -summary "${schemas[@]}" || status=1
-}
-render_chart tenants/tenants.yaml tenants/example/tenant-input.yaml
-render_chart tenants/tenant-namespaces.yaml tenants/example/tenant-namespace-input.yaml
+done
 
 echo "==> Prometheus rules"
 while IFS= read -r file; do

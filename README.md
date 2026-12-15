@@ -8,7 +8,8 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
 policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission, admin access
-tenants/               tenant RBAC, ResourceSets, and Helm charts
+tenants/               tenant roles and the sync of k8s-tenants (inputs/)
+tenants/<provider>/    per provider label (tenant, tenant-namespace): its ResourceSet, the chart it installs, an example input
 ```
 
 Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`.
@@ -19,7 +20,7 @@ A tenant needs only a git repository to run on the cluster. The platform handles
 
 ### Joining
 
-A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([example](tenants/example/tenant-input.yaml)), and its namespaces ([example](tenants/example/tenant-namespace-input.yaml)).
+A tenant is a person or customer with one or several namespaces, with each namespace sourced from a repository. Tenants are listed in k8s-tenants, a private repository, so tenant details stay out of this one. k8s-tenants defines the tenant's domains and VPN devices ([example](tenants/tenant/example-input.yaml)), and its namespaces ([example](tenants/tenant-namespace/example-input.yaml)).
 
 The platform creates each namespace and keeps it in sync with its source repository. The tenant has admin rights inside the tenant's own namespaces, except over what the platform manages there (network policies, quota), and no access outside them.
 
