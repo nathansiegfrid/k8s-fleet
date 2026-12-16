@@ -44,8 +44,8 @@ spec:
     config:
       global:
         smtp_smarthost: mail.smtp2go.com:465
-        smtp_from: no-reply@notify.siegfrid.com
-        smtp_auth_username: no-reply@notify.siegfrid.com
+        smtp_from: '"Fleet Alerts" <no-reply@alert.siegfrid.com>'
+        smtp_auth_username: no-reply@alert.siegfrid.com
         smtp_auth_password_file: /etc/secrets/smtp/password
         # Flux never sends "resolved" notifications, so Alertmanager has to
         # time alerts out itself. A still-failing object reports again on each
