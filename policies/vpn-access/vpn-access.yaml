@@ -1,0 +1,41 @@
+# Lists which private hosts each VPN client may open through the private
+# Gateway. The Gateway's default-deny policy rejects the rest with a 403, so a
+# client added to the VPN can access only the hosts explicitly allowed here.
+# Admins can still access any pod through `kubectl port-forward`.
+#
+# Each host is listed both with and without :443 because some clients include
+# the port in the Host header.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vpn-access
+  namespace: gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: private-gateway
+  action: ALLOW
+  rules:
+    # Allow Kiali for all VPN clients.
+    # Kiali shows only what the client's own token is permitted to read.
+    - from:
+        - source:
+            ipBlocks: [10.0.3.0/24]
+      to:
+        - operation:
+            hosts:
+              - kiali.siegfrid.org
+              - kiali.siegfrid.org:443
+    # Allow trusted devices to access the platform's hosts.
+    - from:
+        - source:
+            ipBlocks:
+              - 10.0.3.3/32
+              - 10.0.3.10/32
+              - 10.0.3.20/32
+      to:
+        - operation:
+            hosts:
+              - "*.siegfrid.org"
+              - "*.siegfrid.org:443"
