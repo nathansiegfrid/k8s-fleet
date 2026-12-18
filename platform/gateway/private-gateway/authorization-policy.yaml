@@ -1,6 +1,8 @@
 # Every VPN client reaches this Gateway, so we list which names each one may
 # open, and Envoy rejects the rest with a 403. A client added to the VPN can
-# access only the private hosts explicitly allowed here.
+# access only the private hosts explicitly allowed here. Admins can still access
+# any pod through `kubectl port-forward`.
+#
 # Each host is listed both with and without :443 because some clients include
 # the port in the Host header.
 apiVersion: security.istio.io/v1
@@ -25,11 +27,13 @@ spec:
             hosts:
               - kiali.siegfrid.org
               - kiali.siegfrid.org:443
-    # Admin machines: the platform's own hosts only, not tenants' domains.
-    # Admin can still access any pod through `kubectl port-forward`.
+    # Allow trusted devices to access the platform's hosts.
     - from:
         - source:
-            ipBlocks: [10.0.3.3/32]
+            ipBlocks:
+              - 10.0.3.3/32
+              - 10.0.3.10/32
+              - 10.0.3.20/32
       to:
         - operation:
             hosts:
