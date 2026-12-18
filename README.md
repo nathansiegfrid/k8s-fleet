@@ -7,9 +7,8 @@ This repository holds everything that runs on `homelab`, an RKE2 cluster built f
 ```
 clusters/homelab/      the cluster's FluxInstance and a Flux Kustomization per directory below
 platform/<component>/  namespace, chart source and version, HelmRelease, values
-policies/<policy>/     cluster-wide policies: the host firewall, pods' denied egress, tenant admission, admin access
-tenants/               the tenant-system namespace, tenant roles, and the sync of k8s-tenants (inputs/)
-tenants/<provider>/    per provider label (tenant, tenant-namespace): its ResourceSet, the chart it installs, an example input
+policies/<policy>/     cluster-wide policies: host firewall, denied egress, tenant admission, etc.
+tenants/               tenant RBAC and the ResourceSets that create each tenant and its namespaces
 ```
 
 Flux runs in multitenant mode. Cross-namespace references are turned off, and any Kustomization or HelmRelease that doesn't name a ServiceAccount impersonates `<namespace>:flux`. Tenant namespaces have no `flux` ServiceAccount: each namespace's sync runs from `tenant-system` as a ServiceAccount of its own.
